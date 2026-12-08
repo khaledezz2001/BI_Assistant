@@ -10,6 +10,8 @@ build/
 .env
 logs/
 *.jsonl
+models/
+reports_out/
 
 # real metadata may be considered internal; remove this line if you want it versioned
 db/metadata/*.csv

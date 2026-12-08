@@ -1,6 +1,6 @@
 # Business tools configuration (search_client + get_client_briefing).
-# Copy to business_tools.yaml and replace the column names with the real ones
-# once the rpt metadata is imported.  Validate with:  uv run bi-mcp check
+# Mapped to the verified rpt.* views and columns in the MIS database.
+# Copy to catalog/business_tools.yaml and validate with:  bi-mcp check
 #
 # Security: `where`, `order_by` and `kpis` are trusted admin-written SQL fragments.
 # The client id is always a bound parameter, and every generated query still
@@ -8,54 +8,96 @@
 
 client:
   cache_ttl_seconds: 600
-  # Where client ids + names are read from (merged, de-duplicated by id)
+  # Where client ids + names are read from (merged, de-duplicated by id).
+  # Verified: CustomerNo (NAV) and ClientCode (R2) share the same client IDs.
   sources:
-    - view: StatementAccount
+    - view: NavSalesInvoice
       id_column: CustomerNo
       name_column: CustomerName
+    - view: AgedDebtors
+      id_column: CustomerNo
+      name_column: CustomerName
+    - view: OpenQuote
+      id_column: ClientCode
+      name_column: ClientName
+    - view: Task
+      id_column: ClientCode
+      name_column: ClientName
+    - view: ChargesNotInvoiced
+      id_column: ClientCode
+      name_column: ClientName
 
 briefing:
   sections:
     - key: sales
       title: Sales status
-      view: RevenueVsNav
+      view: NavSalesInvoice
       client_column: CustomerNo
-      columns: [PeriodMonth, Revenue, NavRevenue]
-      order_by: PeriodMonth DESC
+      columns: [NavDocumentNo, NavDocType, PostingDate, CurrencyCode, NetAmount, GrossAmount]
+      order_by: PostingDate DESC
       max_rows: 12
       kpis:
-        revenue_total: SUM(Revenue)
+        # Blank CurrencyCode = local currency (AED); kept separate from foreign-currency invoices
+        net_total_aed: SUM(CASE WHEN ISNULL(LTRIM(RTRIM(CurrencyCode)), '') = '' THEN NetAmount ELSE 0 END)
+        gross_total_aed: SUM(CASE WHEN ISNULL(LTRIM(RTRIM(CurrencyCode)), '') = '' THEN GrossAmount ELSE 0 END)
+        foreign_currency_invoices: SUM(CASE WHEN ISNULL(LTRIM(RTRIM(CurrencyCode)), '') <> '' THEN 1 ELSE 0 END)
 
     - key: debt
       title: Outstanding debt & overdue payments
-      view: StatementAccount
+      view: AgedDebtors
       client_column: CustomerNo
-      columns: [DocumentNo, DocumentDate, DueDate, RemainingAmount]
-      where: RemainingAmount <> 0
+      columns: [DocumentNo, DocumentType, PostingDate, DueDate, CurrencyCode, RemainingAmount, RemainingAmountLCY, DaysOverdue, AgeBucket]
+      where: RemainingAmountLCY <> 0
       order_by: DueDate ASC
       max_rows: 20
       kpis:
-        total_outstanding: SUM(RemainingAmount)
-        overdue_amount: SUM(CASE WHEN DueDate < CAST(GETDATE() AS date) THEN RemainingAmount ELSE 0 END)
+        total_outstanding_lcy: SUM(RemainingAmountLCY)
+        overdue_amount_lcy: SUM(CASE WHEN DaysOverdue > 0 THEN RemainingAmountLCY ELSE 0 END)
         oldest_due_date: MIN(DueDate)
 
     - key: quotations
       title: Open quotations
-      status: not_available
-      note: No quotations view exists in the rpt schema yet.
+      view: OpenQuote
+      client_column: ClientCode
+      columns: [ChargeHeaderID, QuoteDate, HeaderDescription, ServiceTypeCode, JobController, NetValueLocal, DaysOpen, AgeBucket, IsStale]
+      order_by: QuoteDate DESC
+      max_rows: 20
+      kpis:
+        open_quote_value_local: SUM(NetValueLocal)
+        open_fee_value_local: SUM(FeeValueLocal)
+        stale_quotes: SUM(CASE WHEN IsStale = 1 THEN 1 ELSE 0 END)
 
     - key: tasks
       title: Active tasks
       view: Task
-      client_column: CustomerNo
-      columns: [TaskId, Subject, Owner, Status, DueDate]
-      where: Status <> 'Closed'
+      client_column: ClientCode
+      columns: [TaskKey, TypeGroup, TaskType, JobController, Priority, Status, DueDate, DaysPastDue, DueBucket]
+      where: IsOpen = 1
       order_by: DueDate ASC
       max_rows: 20
       kpis:
-        overdue_tasks: SUM(CASE WHEN DueDate < CAST(GETDATE() AS date) THEN 1 ELSE 0 END)
+        overdue_tasks: SUM(CASE WHEN DaysPastDue > 0 THEN 1 ELSE 0 END)
+        employee_tasks: SUM(CASE WHEN TypeGroup = 'Employee' THEN 1 ELSE 0 END)
 
     - key: renewals
-      title: Upcoming contract / service renewals
-      status: not_available
-      note: No contracts / renewals view exists in the rpt schema yet.
+      title: Upcoming contract & service renewals
+      view: Task
+      client_column: ClientCode
+      columns: [TaskKey, TypeGroup, TaskType, Period, DueDate, EndDate, DaysPastDue, InReminderWindow, JobController]
+      where: IsOpen = 1 AND (InReminderWindow = 1 OR DaysPastDue > 0)
+      order_by: DueDate ASC
+      max_rows: 20
+      kpis:
+        in_reminder_window: SUM(CASE WHEN InReminderWindow = 1 THEN 1 ELSE 0 END)
+        overdue_renewals: SUM(CASE WHEN DaysPastDue > 0 THEN 1 ELSE 0 END)
+
+    - key: wip
+      title: Work in progress (charges not yet invoiced)
+      view: ChargesNotInvoiced
+      client_column: ClientCode
+      columns: [ChargeHeaderID, HeaderDescription, ServiceTypeCode, WIPCategory, StatusStage, NetValueLocal, DaysOld, IsOnHold]
+      order_by: DaysOld DESC
+      max_rows: 20
+      kpis:
+        wip_net_value_local: SUM(NetValueLocal)
+        on_hold_count: SUM(CASE WHEN IsOnHold = 1 THEN 1 ELSE 0 END)

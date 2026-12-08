@@ -3,8 +3,8 @@
 Natural-language BI assistant over the MIS `rpt` schema (Microsoft SQL Server), powered by a
 self-hosted open-source LLM (Qwen on vLLM) through a **custom SQL MCP server**.
 
-**Status:** Phase 1, the MCP server, is implemented and tested.
-Next: orchestrator (Qwen + MCP), then Word/PDF reports, then evaluation.
+**Status:** Phase 1 (SQL MCP server) and Phase 2 (Qwen 3.5 9B orchestrator + Word/PDF briefings) are implemented and tested.
+Next: evaluation harness (Phase 3) and optional Chainlit web UI.
 
 ---
 
@@ -87,6 +87,38 @@ uv run python scripts/smoke_client.py --url http://127.0.0.1:8765/mcp `
     --view StatementAccount --sql "SELECT COUNT(*) AS n FROM rpt.Task" --client "acme"
 ```
 
+---
+
+## Phase 2: Qwen 3.5 9B (vLLM) + Orchestrator + Word/PDF Briefings
+
+### 1. Start vLLM with Qwen 3.5 9B (Ubuntu GPU server)
+`scripts/start_vllm.sh` automatically creates a dedicated symlink `models/Qwen3.5-9B -> /home/khaled/shared/models/Qwen3.5-9B` inside this repo (independent of any other project) and starts vLLM on `http://127.0.0.1:8000/v1` with tool calling enabled:
+```bash
+chmod +x scripts/start_vllm.sh
+./scripts/start_vllm.sh
+```
+
+### 2. Verify Qwen tool calling
+```bash
+bi-agent check-llm
+```
+If `check-llm` fails to return a structured tool call, override the parser and restart vLLM (e.g. `TOOL_CALL_PARSER=hermes ./scripts/start_vllm.sh`).
+
+### 3. Ask ad-hoc questions or generate Word/PDF briefings
+Make sure `bi-mcp serve` is running (Terminal 1) and `./scripts/start_vllm.sh` is running (Terminal 2), then in Terminal 3:
+```bash
+# Single ad-hoc question
+bi-agent ask "How many open tasks are overdue right now?"
+
+# Executive client briefing (renders Word .docx + PDF via LibreOffice into reports_out/)
+bi-agent brief "Client Name"
+bi-agent brief --client-id 1234 --format docx,pdf
+
+# Interactive chat (supports /brief <client name> inside chat)
+bi-agent chat
+```
+*(For PDF conversion on Ubuntu, install LibreOffice headless: `sudo apt-get install -y libreoffice-writer-nogui`. If LibreOffice is absent, `.docx` is still generated cleanly.)*
+
 > [!NOTE]
 > The MCP endpoint has no authentication in this PoC. Bind it to `127.0.0.1`, or to an internal interface behind a firewall.
 
@@ -96,23 +128,20 @@ uv run python scripts/smoke_client.py --url http://127.0.0.1:8765/mcp `
 ```powershell
 uv run pytest -q
 ```
-76 tests in three areas:
+82 tests covering:
 - **SQL guard attack cases:** DML/DDL, multi-statement, staging/config/sys schemas, cross-DB, OPENROWSET, xp_cmdshell, WAITFOR and more.
 - **Catalog import and business tools.**
 - **End-to-end MCP tests:** a real MCP client against the server in-process, with a fake DB.
+- **Orchestrator & Report tests:** multi-step tool loop, SQL error self-correction, deterministic briefing pipeline, and `.docx` generation.
 
 ## Layout
 ```
-src/bi_mcp/
-  server.py          MCP server + tools
-  sql_guard.py       T-SQL validation
-  db.py              pyodbc executor (read-only, row cap, timeout)
-  catalog.py         views.yaml model + metadata CSV import
-  business_tools.py  search_client / get_client_briefing
-  audit.py           JSONL audit log
-  cli.py             bi-mcp serve | check | import-metadata
+src/
+  bi_mcp/            MCP server, sql_guard, pyodbc executor, catalog, business_tools, CLI
+  bi_agent/          Qwen-MCP orchestrator, prompts, config, CLI (bi-agent)
+  bi_reports/        Executive Word (.docx) + PDF briefing renderer
 catalog/             views.yaml, business_tools.example.yaml
 db/metadata/         export_metadata.sql (+ your CSV)
-scripts/             smoke_client.py
+scripts/             smoke_client.py, start_vllm.sh
 tests/
 ```
