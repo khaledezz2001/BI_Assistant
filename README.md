@@ -91,8 +91,13 @@ uv run python scripts/smoke_client.py --url http://127.0.0.1:8765/mcp `
 
 ## Phase 2: Qwen 3.5 9B (vLLM) + Orchestrator + Word/PDF Briefings
 
-### 1. Start vLLM with Qwen 3.5 9B (Ubuntu GPU server)
-`scripts/start_vllm.sh` automatically creates a dedicated symlink `models/Qwen3.5-9B -> /home/khaled/shared/models/Qwen3.5-9B` inside this repo (independent of any other project) and starts vLLM on `http://127.0.0.1:8000/v1` with tool calling enabled:
+### 1. Install and start vLLM with Qwen 3.5 9B (Ubuntu GPU server)
+vLLM runs in its own dedicated virtual environment (`.venv_vllm/`, git-ignored) so its pinned PyTorch/CUDA dependencies stay isolated from `.venv` and independent of any other project:
+```bash
+python3.12 -m venv .venv_vllm
+.venv_vllm/bin/pip install -r requirements-server.txt
+```
+Then start the server with `scripts/start_vllm.sh`. It uses `.venv_vllm/bin/vllm` (override with `VLLM_BIN`), automatically creates a dedicated symlink `models/Qwen3.5-9B -> /home/khaled/shared/models/Qwen3.5-9B` inside this repo (override with `SHARED_MODEL` / `MODEL_LINK`), and serves `qwen3.5-9b` on `http://127.0.0.1:8000/v1` with tool calling enabled:
 ```bash
 chmod +x scripts/start_vllm.sh
 ./scripts/start_vllm.sh
@@ -143,5 +148,6 @@ src/
 catalog/             views.yaml, business_tools.example.yaml
 db/metadata/         export_metadata.sql (+ your CSV)
 scripts/             smoke_client.py, start_vllm.sh
+requirements-server.txt  dedicated vLLM server dependency (.venv_vllm)
 tests/
 ```

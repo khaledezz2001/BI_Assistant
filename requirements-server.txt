@@ -1,0 +1,3 @@
+# Dedicated vLLM server environment for BI_Assistant (.venv_vllm).
+# Kept separate from .venv so vLLM's pinned PyTorch/CUDA dependencies stay isolated.
+vllm==0.26.0

@@ -8,7 +8,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SHARED_MODEL="${SHARED_MODEL:-/home/khaled/shared/models/Qwen3.5-9B}"
 MODEL_LINK="${MODEL_LINK:-$ROOT_DIR/models/Qwen3.5-9B}"
-VLLM_BIN="${VLLM_BIN:-/home/khaled/documents_pipeline/.venv_vllm/bin/vllm}"
+VLLM_BIN="${VLLM_BIN:-$ROOT_DIR/.venv_vllm/bin/vllm}"
 
 HOST="${HOST:-127.0.0.1}"
 PORT="${PORT:-8000}"
@@ -29,11 +29,14 @@ fi
 if [ ! -x "$VLLM_BIN" ]; then
     VLLM_BIN="$(command -v vllm || true)"
     if [ -z "$VLLM_BIN" ]; then
-        echo "ERROR: vllm binary not found. Set VLLM_BIN=/path/to/vllm" >&2
+        echo "ERROR: vllm binary not found. Create $ROOT_DIR/.venv_vllm with:" >&2
+        echo "  python3.12 -m venv $ROOT_DIR/.venv_vllm && $ROOT_DIR/.venv_vllm/bin/pip install -r $ROOT_DIR/requirements-server.txt" >&2
+        echo "Or set VLLM_BIN=/path/to/vllm" >&2
         exit 1
     fi
 fi
 
+export CUDA_DEVICE_ORDER="${CUDA_DEVICE_ORDER:-PCI_BUS_ID}"
 export VLLM_USE_FLASHINFER_SAMPLER="${VLLM_USE_FLASHINFER_SAMPLER:-0}"
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"
 
