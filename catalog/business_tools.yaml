@@ -1,0 +1,81 @@
+# Business tools configuration (search_client + get_client_briefing).
+# Mapped to the real rpt.* views and columns imported from the MIS database.
+# Validate with:  .venv/bin/bi-mcp check
+#
+# Security: `where`, `order_by` and `kpis` are trusted admin-written SQL fragments.
+# The client id is always a bound parameter, and every generated query still
+# passes through the SQL guard (rpt-only, SELECT-only).
+
+client:
+  cache_ttl_seconds: 600
+  # Where client ids + names are read from (merged, de-duplicated by id)
+  sources:
+    - view: NavSalesInvoice
+      id_column: CustomerNo
+      name_column: CustomerName
+    - view: AgedDebtors
+      id_column: CustomerNo
+      name_column: CustomerName
+    - view: OpenQuote
+      id_column: ClientCode
+      name_column: ClientName
+    - view: Task
+      id_column: ClientCode
+      name_column: ClientName
+    - view: ChargesNotInvoiced
+      id_column: ClientCode
+      name_column: ClientName
+
+briefing:
+  sections:
+    - key: sales
+      title: Sales status
+      view: NavSalesInvoice
+      client_column: CustomerNo
+      columns: [NavDocumentNo, NavDocType, PostingDate, CurrencyCode, NetAmount, GrossAmount]
+      order_by: PostingDate DESC
+      max_rows: 12
+      kpis:
+        net_total: SUM(NetAmount)
+        gross_total: SUM(GrossAmount)
+
+    - key: debt
+      title: Outstanding debt & overdue payments
+      view: AgedDebtors
+      client_column: CustomerNo
+      columns: [DocumentNo, DocumentType, PostingDate, DueDate, CurrencyCode, RemainingAmount, RemainingAmountLCY, DaysOverdue, AgeBucket]
+      where: RemainingAmountLCY <> 0
+      order_by: DueDate ASC
+      max_rows: 20
+      kpis:
+        total_outstanding_lcy: SUM(RemainingAmountLCY)
+        overdue_amount_lcy: SUM(CASE WHEN DaysOverdue > 0 THEN RemainingAmountLCY ELSE 0 END)
+        oldest_due_date: MIN(DueDate)
+
+    - key: quotations
+      title: Open quotations
+      view: OpenQuote
+      client_column: ClientCode
+      columns: [ChargeHeaderID, QuoteDate, HeaderDescription, ServiceTypeCode, JobController, NetValueLocal, DaysOpen, AgeBucket, IsStale]
+      order_by: QuoteDate DESC
+      max_rows: 20
+      kpis:
+        open_quote_value_local: SUM(NetValueLocal)
+        open_fee_value_local: SUM(FeeValueLocal)
+        stale_quotes: SUM(CASE WHEN IsStale = 1 THEN 1 ELSE 0 END)
+
+    - key: tasks
+      title: Active tasks
+      view: Task
+      client_column: ClientCode
+      columns: [TaskKey, TaskType, JobController, Priority, Status, DueDate, DaysPastDue, DueBucket]
+      where: IsOpen = 1
+      order_by: DueDate ASC
+      max_rows: 20
+      kpis:
+        overdue_tasks: SUM(CASE WHEN DaysPastDue > 0 THEN 1 ELSE 0 END)
+
+    - key: renewals
+      title: Upcoming contract / service renewals
+      status: not_available
+      note: No contracts or service renewals view exists in the rpt schema.
