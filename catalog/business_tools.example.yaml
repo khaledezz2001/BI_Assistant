@@ -1,0 +1,61 @@
+# Business tools configuration (search_client + get_client_briefing).
+# Copy to business_tools.yaml and replace the column names with the real ones
+# once the rpt metadata is imported.  Validate with:  uv run bi-mcp check
+#
+# Security: `where`, `order_by` and `kpis` are trusted admin-written SQL fragments.
+# The client id is always a bound parameter, and every generated query still
+# passes through the SQL guard (rpt-only, SELECT-only).
+
+client:
+  cache_ttl_seconds: 600
+  # Where client ids + names are read from (merged, de-duplicated by id)
+  sources:
+    - view: StatementAccount
+      id_column: CustomerNo
+      name_column: CustomerName
+
+briefing:
+  sections:
+    - key: sales
+      title: Sales status
+      view: RevenueVsNav
+      client_column: CustomerNo
+      columns: [PeriodMonth, Revenue, NavRevenue]
+      order_by: PeriodMonth DESC
+      max_rows: 12
+      kpis:
+        revenue_total: SUM(Revenue)
+
+    - key: debt
+      title: Outstanding debt & overdue payments
+      view: StatementAccount
+      client_column: CustomerNo
+      columns: [DocumentNo, DocumentDate, DueDate, RemainingAmount]
+      where: RemainingAmount <> 0
+      order_by: DueDate ASC
+      max_rows: 20
+      kpis:
+        total_outstanding: SUM(RemainingAmount)
+        overdue_amount: SUM(CASE WHEN DueDate < CAST(GETDATE() AS date) THEN RemainingAmount ELSE 0 END)
+        oldest_due_date: MIN(DueDate)
+
+    - key: quotations
+      title: Open quotations
+      status: not_available
+      note: No quotations view exists in the rpt schema yet.
+
+    - key: tasks
+      title: Active tasks
+      view: Task
+      client_column: CustomerNo
+      columns: [TaskId, Subject, Owner, Status, DueDate]
+      where: Status <> 'Closed'
+      order_by: DueDate ASC
+      max_rows: 20
+      kpis:
+        overdue_tasks: SUM(CASE WHEN DueDate < CAST(GETDATE() AS date) THEN 1 ELSE 0 END)
+
+    - key: renewals
+      title: Upcoming contract / service renewals
+      status: not_available
+      note: No contracts / renewals view exists in the rpt schema yet.

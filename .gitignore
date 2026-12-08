@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# secrets & local data
+.env
+logs/
+*.jsonl
+
+# real metadata may be considered internal; remove this line if you want it versioned
+db/metadata/*.csv
+!db/metadata/example_metadata.csv

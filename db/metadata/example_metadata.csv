@@ -1,0 +1,4 @@
+table_schema,view_name,ordinal_position,column_name,data_type,is_nullable
+rpt,ExampleView,1,CustomerNo,nvarchar(20),NO
+rpt,ExampleView,2,CustomerName,nvarchar(100),YES
+rpt,ExampleView,3,Amount,decimal(18,2),YES
