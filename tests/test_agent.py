@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from docx import Document
 
-from bi_agent.config import AgentSettings
+from bi_agent.config import AgentSettings, load_agent_settings
 from bi_agent.orchestrator import BIAgent, _parse_json_object
 from bi_mcp.server import build_server
 
@@ -124,3 +124,48 @@ def test_parse_json_object_handles_think_and_fences():
     raw = '<think>reasoning...</think>\n```json\n{"executive_summary": "ok"}\n```'
     assert _parse_json_object(raw) == {"executive_summary": "ok"}
     assert _parse_json_object("not json") is None
+
+
+def test_load_agent_settings_provider_switching(monkeypatch, tmp_path):
+    empty_env = tmp_path / ".env"
+    empty_env.write_text("", encoding="utf-8")
+    for var in (
+        "LLM_PROVIDER", "LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL",
+        "LOCAL_LLM_BASE_URL", "LOCAL_LLM_API_KEY", "LOCAL_LLM_MODEL",
+        "RUNPOD_ENDPOINT_ID", "RUNPOD_BASE_URL", "RUNPOD_API_KEY", "RUNPOD_MODEL",
+    ):
+        monkeypatch.delenv(var, raising=False)
+
+    monkeypatch.setenv("LOCAL_LLM_BASE_URL", "http://127.0.0.1:8000/v1")
+    monkeypatch.setenv("LOCAL_LLM_MODEL", "qwen3.5-9b-local")
+    monkeypatch.setenv("RUNPOD_ENDPOINT_ID", "abc123xyz")
+    monkeypatch.setenv("RUNPOD_API_KEY", "rp_test_secret")
+    monkeypatch.setenv("RUNPOD_MODEL", "qwen3.5-9b")
+
+    # Default -> local
+    s_local = load_agent_settings(env_file=empty_env)
+    assert s_local.llm_provider == "local"
+    assert s_local.llm_base_url == "http://127.0.0.1:8000/v1"
+    assert s_local.llm_api_key == "EMPTY"
+    assert s_local.llm_model == "qwen3.5-9b-local"
+
+    # CLI override -> runpod (Serverless URL built from RUNPOD_ENDPOINT_ID)
+    s_runpod = load_agent_settings(env_file=empty_env, provider="runpod")
+    assert s_runpod.llm_provider == "runpod"
+    assert s_runpod.llm_base_url == "https://api.runpod.ai/v2/abc123xyz/openai/v1"
+    assert s_runpod.llm_api_key == "rp_test_secret"
+    assert s_runpod.llm_model == "qwen3.5-9b"
+
+    # RUNPOD_BASE_URL takes precedence over RUNPOD_ENDPOINT_ID (e.g. Pod proxy)
+    monkeypatch.setenv("RUNPOD_BASE_URL", "https://pod1-8000.proxy.runpod.net/v1")
+    s_pod = load_agent_settings(env_file=empty_env, provider="runpod")
+    assert s_pod.llm_base_url == "https://pod1-8000.proxy.runpod.net/v1"
+
+    # Missing RunPod API key fails fast
+    monkeypatch.delenv("RUNPOD_API_KEY")
+    with pytest.raises(ValueError, match="RUNPOD_API_KEY"):
+        load_agent_settings(env_file=empty_env, provider="runpod")
+
+    # Unknown provider fails fast
+    with pytest.raises(ValueError, match="Unsupported LLM_PROVIDER"):
+        load_agent_settings(env_file=empty_env, provider="invalid")

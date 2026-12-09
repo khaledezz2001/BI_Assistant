@@ -7,7 +7,7 @@ import asyncio
 import json
 import sys
 
-from .config import load_agent_settings
+from .config import VALID_PROVIDERS, load_agent_settings
 from .orchestrator import BIAgent, ToolTrace
 
 
@@ -18,7 +18,10 @@ def _print_trace(t: ToolTrace) -> None:
 
 
 async def _cmd_check_llm(agent: BIAgent) -> int:
-    print(f"Testing vLLM tool calling at {agent.settings.llm_base_url} (model={agent.settings.llm_model})...")
+    print(
+        f"Testing vLLM tool calling [{agent.settings.llm_provider}] at "
+        f"{agent.settings.llm_base_url} (model={agent.settings.llm_model})..."
+    )
     try:
         res = await agent.check_llm()
     except Exception as e:
@@ -69,7 +72,10 @@ async def _cmd_brief(agent: BIAgent, query: str | None, client_id: str | None, f
 
 
 async def _cmd_chat(agent: BIAgent, verbose: bool) -> int:
-    print(f"BI Assistant chat (model={agent.settings.llm_model}, mcp={agent.settings.mcp_url})")
+    print(
+        f"BI Assistant chat (provider={agent.settings.llm_provider}, "
+        f"model={agent.settings.llm_model}, mcp={agent.settings.mcp_url})"
+    )
     print("Type 'exit' or Ctrl+C to quit. Tip: use '/brief <client name>' for a Word/PDF briefing.\n")
     history: list[dict[str, str]] = []
     while True:
@@ -94,24 +100,38 @@ async def _cmd_chat(agent: BIAgent, verbose: bool) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="bi-agent", description="MIS BI Assistant (Qwen + MCP)")
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument(
+        "-p",
+        "--provider",
+        choices=VALID_PROVIDERS,
+        default=argparse.SUPPRESS,
+        help="LLM backend to use: 'local' (local vLLM) or 'runpod' (RunPod vLLM). Overrides LLM_PROVIDER.",
+    )
+
+    p = argparse.ArgumentParser(prog="bi-agent", description="MIS BI Assistant (Qwen + MCP)", parents=[common])
     p.add_argument("-q", "--quiet", action="store_true", help="Hide tool-call trace")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("check-llm", help="Verify vLLM endpoint and tool-call parsing")
+    sub.add_parser("check-llm", parents=[common], help="Verify vLLM endpoint and tool-call parsing")
 
-    p_ask = sub.add_parser("ask", help="Ask a single ad-hoc business question")
+    p_ask = sub.add_parser("ask", parents=[common], help="Ask a single ad-hoc business question")
     p_ask.add_argument("question")
 
-    p_brief = sub.add_parser("brief", help="Generate a client briefing (Word/PDF)")
+    p_brief = sub.add_parser("brief", parents=[common], help="Generate a client briefing (Word/PDF)")
     p_brief.add_argument("client", nargs="?", help="Client name (fuzzy match)")
     p_brief.add_argument("--client-id", help="Exact client ID (skips search)")
     p_brief.add_argument("--format", default="docx,pdf", help="Comma-separated formats: docx,pdf")
 
-    sub.add_parser("chat", help="Interactive chat session")
+    sub.add_parser("chat", parents=[common], help="Interactive chat session")
 
     args = p.parse_args(argv)
-    agent = BIAgent(load_agent_settings())
+    try:
+        settings = load_agent_settings(provider=getattr(args, "provider", None))
+    except ValueError as e:
+        print(f"[CONFIG ERROR] {e}", file=sys.stderr)
+        return 2
+    agent = BIAgent(settings)
     verbose = not args.quiet
 
     if args.cmd == "check-llm":

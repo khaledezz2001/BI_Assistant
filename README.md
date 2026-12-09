@@ -103,11 +103,17 @@ chmod +x scripts/start_vllm.sh
 ./scripts/start_vllm.sh
 ```
 
-### 2. Verify Qwen tool calling
+### 2. Switch between Local vLLM and RunPod
+Configure both backends in `.env` (see `.env.example`):
+- Set `LLM_PROVIDER=local` (uses `LOCAL_LLM_BASE_URL`, `LOCAL_LLM_API_KEY`, `LOCAL_LLM_MODEL`) or `LLM_PROVIDER=runpod` (uses `RUNPOD_ENDPOINT_ID` or `RUNPOD_BASE_URL`, `RUNPOD_API_KEY`, `RUNPOD_MODEL`).
+- Or switch per command with `--provider` / `-p`:
 ```bash
-bi-agent check-llm
+bi-agent check-llm --provider local
+bi-agent check-llm --provider runpod
+bi-agent ask --provider runpod "How many open tasks are overdue right now?"
+bi-agent chat --provider local
 ```
-If `check-llm` fails to return a structured tool call, override the parser and restart vLLM (e.g. `TOOL_CALL_PARSER=hermes ./scripts/start_vllm.sh`).
+If `check-llm` fails to return a structured tool call, make sure vLLM has `ENABLE_AUTO_TOOL_CHOICE=true` and `TOOL_CALL_PARSER=qwen3_coder` (for Qwen 3.5).
 
 ### 3. Ask ad-hoc questions or generate Word/PDF briefings
 Make sure `bi-mcp serve` is running (Terminal 1) and `./scripts/start_vllm.sh` is running (Terminal 2), then in Terminal 3:
