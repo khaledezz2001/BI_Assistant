@@ -136,7 +136,7 @@ With `bi-mcp serve` and the LLM running:
 pip install -r requirements.txt && pip install --no-deps -e .   # first time only (adds streamlit)
 bi-ui                      # opens http://localhost:8501
 ```
-Two tabs: **Ask a question** (chat with tool-call trace) and **Client briefing** (search a client, view KPIs and tables, download Word/PDF). The backend (local or RunPod) is chosen by `LLM_PROVIDER` in `.env`.
+A single chat page: ask anything (including "create a briefing for <client>"); tool calls show as small pills above each answer. The backend (local or RunPod) is chosen by `LLM_PROVIDER` in `.env`.
 
 > [!NOTE]
 > The MCP endpoint has no authentication in this PoC. Bind it to `127.0.0.1`, or to an internal interface behind a firewall.

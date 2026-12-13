@@ -1,0 +1,92 @@
+/* ---------- base ---------- */
+:root{
+  --ink:#1f2937; --muted:#6b7280; --line:#e5eaf2; --card:#ffffff;
+  --brand:#4f6df5; --brand2:#8b5cf6; --soft:#eef2fb;
+}
+html,body,[data-testid=stApp]{
+  font-family:"Google Sans","Segoe UI",Inter,Roboto,system-ui,-apple-system,sans-serif;
+  color:var(--ink);
+}
+[data-testid=stApp]{background:radial-gradient(1200px 500px at 50% -10%,#e9eefc 0%,#f7f9fe 45%,#ffffff 100%)}
+[data-testid=stHeader]{background:transparent}
+[data-testid=stSidebar],[data-testid=stSidebarCollapsedControl],[data-testid=stToolbar],[data-testid=stDecoration],footer{display:none}
+.block-container{max-width:820px;padding-top:1.2rem;padding-bottom:7rem}
+
+/* ---------- top bar ---------- */
+.topbar{display:flex;align-items:center;gap:.8rem;padding:.6rem 0 1rem;border-bottom:1px solid var(--line);margin-bottom:1rem}
+.logo{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;font-size:1.25rem;
+  background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 6px 16px rgba(79,109,245,.35)}
+.topbar h1{font-size:1.15rem;font-weight:700;margin:0;padding:0;letter-spacing:-.01em}
+.topbar p{margin:0;font-size:.78rem;color:var(--muted)}
+.status{margin-left:auto;display:flex;align-items:center;gap:.45rem;font-size:.75rem;color:var(--muted);
+  background:#fff;border:1px solid var(--line);border-radius:999px;padding:.3rem .8rem}
+.status i{width:.5rem;height:.5rem;border-radius:50%;background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.18)}
+
+/* ---------- empty state ---------- */
+.hero{text-align:center;margin:2.6rem 0 1.8rem}
+.hero h2{font-size:2.3rem;font-weight:700;letter-spacing:-.02em;margin:0 0 .4rem;
+  background:linear-gradient(90deg,var(--brand),var(--brand2),#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--muted);margin:0;font-size:1rem}
+
+/* suggestion cards (st.button) */
+.stButton>button{
+  width:100%;min-height:76px;justify-content:flex-start;text-align:left;
+  background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:.9rem 1.2rem;
+  box-shadow:0 1px 2px rgba(16,24,40,.04);transition:all .15s ease}
+.stButton>button p,.stButton>button div{font-size:1rem;font-weight:500;line-height:1.35;
+  white-space:normal!important;overflow:visible!important;text-overflow:clip!important;text-align:left}
+.stButton>button:hover{border-color:var(--brand);color:var(--ink);transform:translateY(-2px);box-shadow:0 8px 20px rgba(79,109,245,.14)}
+.stButton>button:focus:not(:active){border-color:var(--brand);color:var(--ink)}
+
+/* ---------- chat ---------- */
+[data-testid=stChatMessage]{background:transparent;padding:.5rem 0;gap:.85rem}
+/* user: right bubble */
+[data-testid=stChatMessage]:has([data-testid=stChatMessageAvatarUser]){flex-direction:row-reverse}
+[data-testid=stChatMessage]:has([data-testid=stChatMessageAvatarUser]) [data-testid=stChatMessageAvatarUser]{display:none}
+[data-testid=stChatMessage]:has([data-testid=stChatMessageAvatarUser]) [data-testid=stChatMessageContent]{
+  flex:0 1 auto;max-width:78%;color:#fff;border-radius:22px 22px 6px 22px;padding:.7rem 1.1rem;
+  background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 6px 16px rgba(79,109,245,.25)}
+[data-testid=stChatMessage]:has([data-testid=stChatMessageAvatarUser]) p{color:#fff}
+/* assistant: gradient sparkle, plain text */
+[data-testid=stChatMessageAvatarAssistant]{
+  background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;border-radius:12px;width:2rem;height:2rem}
+[data-testid=stChatMessageAvatarAssistant] svg,[data-testid=stChatMessageAvatarAssistant] span{color:#fff;fill:#fff}
+[data-testid=stChatMessage] [data-testid=stMarkdownContainer] p,
+[data-testid=stChatMessage] li{line-height:1.65;font-size:.98rem}
+[data-testid=stChatMessage] h1,[data-testid=stChatMessage] h2,[data-testid=stChatMessage] h3{
+  letter-spacing:-.01em;margin:1.1rem 0 .4rem;padding:0;font-weight:700}
+[data-testid=stChatMessage] h2{font-size:1.25rem}
+[data-testid=stChatMessage] h3{font-size:1.05rem}
+
+/* tables inside answers */
+[data-testid=stChatMessage] table{border-collapse:separate;border-spacing:0;width:100%;
+  border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:.88rem;background:#fff}
+[data-testid=stChatMessage] th{background:var(--soft);text-align:left;font-weight:600;padding:.55rem .8rem}
+[data-testid=stChatMessage] td{padding:.5rem .8rem;border-top:1px solid var(--line)}
+[data-testid=stChatMessage] tr:nth-child(even) td{background:#fafbfe}
+[data-testid=stChatMessage] code{background:var(--soft);color:#3b4cca;border-radius:6px;padding:.1rem .35rem}
+
+/* tool-call pills */
+.pills{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.7rem}
+.pill{display:inline-flex;align-items:center;gap:.45rem;background:#fff;border:1px solid var(--line);border-radius:999px;
+  padding:.22rem .4rem .22rem .75rem;font:500 .74rem ui-monospace,SFMono-Regular,Menlo,monospace;color:#4b5563;max-width:100%;overflow:hidden}
+.pill i{flex:none;width:.5rem;height:.5rem;border-radius:50%;background:#22c55e}
+.pill.err i{background:#ef4444}
+.pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill small{flex:none;color:#6b7280;background:var(--soft);border-radius:999px;padding:.05rem .55rem;font-size:.7rem}
+
+/* ---------- input ---------- */
+[data-testid=stBottom],[data-testid=stBottom]>div,[data-testid=stBottomBlockContainer]{background:transparent!important}
+[data-testid=stBottom]{padding-bottom:1rem}
+[data-testid=stBottomBlockContainer]{max-width:820px!important;margin:0 auto;padding:0 1rem 1rem}
+/* every layer of the chat input gets the same pill shape; only the outer one draws the border */
+[data-testid=stChatInput],[data-testid=stChatInput] *{border-radius:28px}
+[data-testid=stChatInput] div,[data-testid=stChatInput] textarea{background:transparent!important;border:0!important;box-shadow:none!important}
+[data-testid=stChatInput]{background:#fff!important;border:1px solid var(--line)!important;
+  box-shadow:0 8px 30px rgba(16,24,40,.08)!important;padding:.15rem .3rem}
+[data-testid=stChatInput]:focus-within{border-color:var(--brand)!important;box-shadow:0 8px 30px rgba(79,109,245,.18)!important}
+[data-testid=stChatInput] textarea{font-size:1.02rem;color:var(--ink);padding:.9rem 1rem;min-height:3rem}
+[data-testid=stChatInput] button{background:linear-gradient(135deg,var(--brand),var(--brand2))!important;border-radius:50%!important;color:#fff}
+
+/* spinner text */
+[data-testid=stSpinner] p{color:var(--muted)}
