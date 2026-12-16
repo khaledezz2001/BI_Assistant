@@ -130,8 +130,12 @@ bi-agent chat
 ```
 *(For PDF conversion on Ubuntu, install LibreOffice headless: `sudo apt-get install -y libreoffice-writer-nogui`. If LibreOffice is absent, `.docx` is still generated cleanly.)*
 
-### 4. Streamlit web UI
-With `bi-mcp serve` and the LLM running:
+### 4. Streamlit web UI (or start everything together on RTX 5090)
+To launch the full local stack (vLLM on the RTX 5090 + `bi-mcp serve` + `bi-ui`) with one command:
+```bash
+./scripts/start_all.sh
+```
+Or run `bi-ui` manually with `bi-mcp serve` and the LLM already running:
 ```bash
 pip install -r requirements.txt && pip install --no-deps -e .   # first time only (adds streamlit)
 bi-ui                      # opens http://localhost:8501
@@ -161,7 +165,7 @@ src/
   bi_reports/        Executive Word (.docx) + PDF briefing renderer
 catalog/             views.yaml, business_tools.example.yaml
 db/metadata/         export_metadata.sql (+ your CSV)
-scripts/             smoke_client.py, start_vllm.sh
+scripts/             smoke_client.py, start_vllm.sh, start_all.sh
 requirements-server.txt  dedicated vLLM server dependency (.venv_vllm)
 tests/
 ```

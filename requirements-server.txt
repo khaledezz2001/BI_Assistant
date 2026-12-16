@@ -1,3 +1,5 @@
 # Dedicated vLLM server environment for BI_Assistant (.venv_vllm).
 # Kept separate from .venv so vLLM's pinned PyTorch/CUDA dependencies stay isolated.
 vllm==0.26.0
+# transformers >= 5.27 breaks vLLM 0.26.0's Qwen3VLProcessor dummy multimodal profiling.
+transformers==5.20.2
