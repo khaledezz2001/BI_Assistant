@@ -1,0 +1,92 @@
+# Golden questions for `bi-agent eval`.
+#
+# The expected facts below were written for the MIS data as at `snapshot_as_at`.
+# If your database is refreshed, amounts and days overdue change: update the facts
+# (or point the eval at the same snapshot) so you compare the system, not the data.
+#
+# must_include item forms:
+#   - "text"                          must appear
+#   - ["a", "b"]                      any one of these must appear
+#   - {any: [...], known_gap: "..."}  tracked but does not fail the question yet
+# Matching ignores case, extra spaces and thousands separators.
+
+snapshot_as_at: "23 Nov 2026"
+
+defaults:
+  require_as_at: true
+  # internal words that should never reach an executive
+  must_not_include:
+    - "status: empty"
+    - "not_available"
+    - "rows_total"
+    - "kpis"
+
+questions:
+  # ------------------------------------------------------------ from your test file
+  - id: q1_outstanding_two_clients
+    question: "i want to know what is outstanding Veridis and Sucaba. Give me invoices, and charges not invoiced and open quotes"
+    expect_tools: [search_client, get_client_briefing]
+    max_steps: 6
+    must_include:
+      - "Veridis"
+      - "Sucaba"
+      - "AD2600282"
+      - ["AED 8,400", "8,400 AED", "8,400"]
+      # Sucaba owes nothing
+      - ["owes nothing", "nothing outstanding", "no outstanding", "no unpaid", "balance is zero", "zero balance", "unpaid invoices: none"]
+      - {any: ["Opening Bank Account"], known_gap: "invoice service description is not in the briefing data yet"}
+      - {any: ["1703"], known_gap: "client ids are not shown in answers yet"}
+    must_not_include:
+      - "32,517"   # Sucaba's lifetime invoice total: noise for this question
+
+  - id: q2_smx_briefing
+    question: "I have a meeting with SMX Circular Economy tomorrow. I want a briefing on the company. What did we sell. Outstanding orders, tasks ... Who are the shareholders"
+    expect_tools: [search_client, get_client_briefing]
+    max_steps: 6
+    must_include:
+      - "SMX"
+      - "AD2600472"
+      - ["AED 315", "315"]
+      - ["5 open tasks", "five open tasks", "5 tasks", "five tasks", "5 active tasks", "tasks: 5", "total tasks: 5"]
+      - ["18 Apr 2027", "18 April 2027", "2027-04-18"]
+      - ["no open quote", "open quotes: none", "no quotations", "no open quotations"]
+      - {any: ["Representative"], known_gap: "billing is not grouped by service yet"}
+      - {any: ["SMX (Security Matters)", "Security Matters"], known_gap: "shareholder views are not in the catalog"}
+      - {any: ["Zeren Browne"], known_gap: "officer views are not in the catalog"}
+      - {any: ["payslip", "payroll"], known_gap: "no recurring-billing checks yet"}
+
+  # ------------------------------------------------------------ variants
+  - id: q3_misspelled_client
+    question: "how much does Veridus owe us?"
+    expect_tools: [search_client]
+    max_steps: 5
+    must_include:
+      - "Veridis"
+      - ["AED 8,400", "8,400"]
+
+  - id: q4_single_client_debt_only
+    question: "Does Sucaba Strategic Consulting have any unpaid invoices?"
+    expect_tools: [search_client]
+    max_steps: 5
+    must_include:
+      - ["no unpaid", "no outstanding", "owes nothing", "nothing outstanding", "balance is zero", "zero balance", "none"]
+    must_not_include:
+      - "32,517"
+
+  # ------------------------------------------------------------ UI suggestions
+  # Facts not written yet: these only check style, tools and the data date.
+  # Run them once, verify the numbers by hand in SQL, then add must_include facts.
+  - id: q5_overdue_tasks
+    question: "How many open tasks are overdue right now?"
+    expect_tools: [run_query]
+    max_steps: 5
+
+  - id: q6_highest_debt
+    question: "Which clients have the highest overdue debt?"
+    expect_tools: [run_query]
+    max_steps: 6
+
+  - id: q7_old_quotes
+    question: "Which open quotations are older than 180 days?"
+    expect_tools: [run_query]
+    max_steps: 6

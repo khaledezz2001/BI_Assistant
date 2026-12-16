@@ -97,7 +97,11 @@ def render_briefing_docx(
     title_run.font.color.rgb = _NAVY
 
     meta_p = doc.add_paragraph()
-    meta_run = meta_p.add_run(f"Client ID: {client_id}   |   Generated: {generated_at}   |   Source: MIS (rpt.*)")
+    as_at = brief_data.get("as_at")
+    as_at_part = f"   |   Data as at: {as_at}" if as_at else ""
+    meta_run = meta_p.add_run(
+        f"Client ID: {client_id}{as_at_part}   |   Generated: {generated_at}   |   Source: MIS (rpt.*)"
+    )
     meta_run.font.size = Pt(9)
     meta_run.font.color.rgb = _MUTED
 

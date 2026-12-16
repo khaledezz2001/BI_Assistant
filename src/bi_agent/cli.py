@@ -1,4 +1,4 @@
-"""CLI for the BI Assistant: `bi-agent check-llm | ask | brief | chat`."""
+"""CLI for the BI Assistant: `bi-agent check-llm | ask | brief | chat | eval`."""
 
 from __future__ import annotations
 
@@ -6,8 +6,9 @@ import argparse
 import asyncio
 import json
 import sys
+from pathlib import Path
 
-from .config import VALID_PROVIDERS, load_agent_settings
+from .config import PROJECT_ROOT, VALID_PROVIDERS, load_agent_settings
 from .orchestrator import BIAgent, ToolTrace
 
 
@@ -99,6 +100,44 @@ async def _cmd_chat(agent: BIAgent, verbose: bool) -> int:
             history = history[-12:]
 
 
+async def _cmd_eval(agent: BIAgent, golden_path: Path, only: list[str] | None, out_dir: Path) -> int:
+    from .evals import load_golden, run_eval, summarize, write_report
+
+    golden = load_golden(golden_path)
+    print(f"Running {len(only) if only else len(golden.questions)} golden question(s) from {golden_path} "
+          f"[{agent.settings.llm_provider} · {agent.settings.llm_model}]\n")
+
+    def show(r):
+        mark = "PASS" if r.passed else "FAIL"
+        print(f"{mark}  {r.id:<32} score {r.score:>4.0%}  steps {r.steps}  {r.elapsed_ms / 1000:5.1f}s")
+        if r.error:
+            print(f"      error: {r.error}")
+        for c in r.checks:
+            if not c.passed:
+                tag = " (known gap)" if c.known_gap else ""
+                print(f"      - missed: {c.name}{tag}")
+        if r.unverified_numbers:
+            print(f"      ! numbers not in any tool result: {', '.join(r.unverified_numbers)}")
+
+    results, as_at = await run_eval(agent, golden, only=only, on_result=show)
+    data_as_at = (as_at or {}).get("as_at", "unknown")
+    meta = {
+        "provider": agent.settings.llm_provider,
+        "model": agent.settings.llm_model,
+        "golden_file": str(golden_path),
+        "facts_written_for": golden.snapshot_as_at or "unspecified",
+        "data_as_at": data_as_at,
+    }
+    if golden.snapshot_as_at and data_as_at != "unknown" and golden.snapshot_as_at != data_as_at:
+        print(f"\n! Data is as at {data_as_at}, but the golden facts were written for {golden.snapshot_as_at}. "
+              "Amount and days-overdue checks may fail because the data changed.")
+    summary = summarize(results)
+    print("\nSummary: " + "  ".join(f"{k}={v}" for k, v in summary.items()))
+    json_path, md_path = write_report(results, out_dir, meta)
+    print(f"Report: {md_path}\n        {json_path}")
+    return 0 if summary["passed"] == summary["questions"] else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument(
@@ -125,6 +164,11 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("chat", parents=[common], help="Interactive chat session")
 
+    p_eval = sub.add_parser("eval", parents=[common], help="Score the agent on the golden questions")
+    p_eval.add_argument("--file", default=str(PROJECT_ROOT / "evals" / "golden.yaml"), help="Golden questions YAML")
+    p_eval.add_argument("--only", help="Comma-separated question ids to run")
+    p_eval.add_argument("--out", default=str(PROJECT_ROOT / "evals" / "results"), help="Report folder")
+
     args = p.parse_args(argv)
     try:
         settings = load_agent_settings(provider=getattr(args, "provider", None))
@@ -143,6 +187,9 @@ def main(argv: list[str] | None = None) -> int:
         return asyncio.run(_cmd_brief(agent, args.client, args.client_id, fmts))
     if args.cmd == "chat":
         return asyncio.run(_cmd_chat(agent, verbose))
+    if args.cmd == "eval":
+        only = [x.strip() for x in args.only.split(",")] if args.only else None
+        return asyncio.run(_cmd_eval(agent, Path(args.file), only, Path(args.out)))
     return 0
 
 

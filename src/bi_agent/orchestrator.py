@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import re
 import time
@@ -15,7 +16,12 @@ from openai import AsyncOpenAI
 from bi_reports.renderer import render_briefing_files
 
 from .config import AgentSettings, load_agent_settings
-from .prompts import BRIEFING_NARRATIVE_PROMPT, SYSTEM_PROMPT
+from .prompts import BRIEFING_NARRATIVE_PROMPT, build_system_prompt
+
+AS_AT_SQL = (
+    "SELECT TOP 1 AsAtDate, LastRefreshed, StatusLine "
+    "FROM rpt.RefreshStatus ORDER BY LastRefreshed DESC"
+)
 
 
 @dataclass
@@ -25,6 +31,7 @@ class ToolTrace:
     is_error: bool
     elapsed_ms: int
     preview: str
+    output: str = field(default="", repr=False)  # full tool output (used by the eval harness)
 
 
 @dataclass
@@ -33,6 +40,7 @@ class AgentResponse:
     tool_calls: list[ToolTrace] = field(default_factory=list)
     steps: int = 0
     elapsed_ms: int = 0
+    as_at: dict[str, Any] | None = None
 
 
 @dataclass
@@ -87,6 +95,40 @@ def _result_to_dict(result: Any) -> dict[str, Any]:
         return parsed if isinstance(parsed, dict) else {"result": parsed}
     except json.JSONDecodeError:
         return {"text": raw}
+
+
+def _fmt_date(value: Any) -> str:
+    """'2026-11-23' or '2026-11-23T16:00:00' -> '23 Nov 2026' (or '23 Nov 2026 16:00')."""
+    if not value:
+        return ""
+    text = str(value)
+    try:
+        d = dt.datetime.fromisoformat(text)
+    except ValueError:
+        return text
+    if "T" in text or " " in text.strip():
+        return f"{d.day} {d:%b %Y %H:%M}"
+    return f"{d.day} {d:%b %Y}"
+
+
+async def fetch_as_at(mcp_client: Any) -> dict[str, Any] | None:
+    """Read the data date from rpt.RefreshStatus. Best effort: returns None on any failure."""
+    try:
+        res = await mcp_client.call_tool("run_query", {"sql": AS_AT_SQL, "max_rows": 1})
+    except Exception:
+        return None
+    if getattr(res, "is_error", False):
+        return None
+    data = _result_to_dict(res)
+    cols, rows = data.get("columns") or [], data.get("rows") or []
+    if not rows:
+        return None
+    row = dict(zip(cols, rows[0]))
+    return {
+        "as_at": _fmt_date(row.get("AsAtDate")),
+        "last_refreshed": _fmt_date(row.get("LastRefreshed")),
+        "status": row.get("StatusLine") or "",
+    }
 
 
 def _parse_json_object(raw: str) -> dict[str, Any] | None:
@@ -184,8 +226,9 @@ class BIAgent:
         async with Client(self.mcp_target) as mcp_client:
             mcp_tools = (await mcp_client.list_tools()).tools
             openai_tools = mcp_tools_to_openai(mcp_tools)
+            as_at = await fetch_as_at(mcp_client)
 
-            messages: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}]
+            messages: list[dict[str, Any]] = [{"role": "system", "content": build_system_prompt(as_at)}]
             if history:
                 messages.extend(history)
             messages.append({"role": "user", "content": question})
@@ -210,6 +253,7 @@ class BIAgent:
                         tool_calls=traces,
                         steps=step,
                         elapsed_ms=int((time.perf_counter() - t0) * 1000),
+                        as_at=as_at,
                     )
 
                 messages.append(
@@ -250,6 +294,7 @@ class BIAgent:
                         is_error=is_err,
                         elapsed_ms=call_ms,
                         preview=tool_out[:180],
+                        output=tool_out,
                     )
                     traces.append(trace)
                     if on_tool:
@@ -268,6 +313,7 @@ class BIAgent:
                 tool_calls=traces,
                 steps=self.settings.agent_max_steps,
                 elapsed_ms=int((time.perf_counter() - t0) * 1000),
+                as_at=as_at,
             )
 
     async def generate_briefing(
@@ -316,6 +362,9 @@ class BIAgent:
                     message=brief_data.get("message", f"Briefing failed: {brief_data.get('status')}"),
                     data=brief_data,
                 )
+            as_at = await fetch_as_at(mcp_client)
+            if as_at:
+                brief_data["as_at"] = as_at["as_at"]
 
         narrative = await self._write_briefing_narrative(brief_data)
         target_dir = out_dir or self.settings.reports_out_dir
