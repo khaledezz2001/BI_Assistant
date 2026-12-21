@@ -8,6 +8,7 @@
 #   - "text"                          must appear
 #   - ["a", "b"]                      any one of these must appear
 #   - {any: [...], known_gap: "..."}  tracked but does not fail the question yet
+# expect_clarification: true  -> pass when the answer asks the user to choose (no data date needed)
 # Matching ignores case, extra spaces and thousands separators.
 
 snapshot_as_at: "23 Nov 2026"
@@ -20,6 +21,9 @@ defaults:
     - "not_available"
     - "rows_total"
     - "kpis"
+    # model narration must not reach the answer
+    - "let me"
+    - "i now have"
 
 questions:
   # ------------------------------------------------------------ from your test file
@@ -34,7 +38,8 @@ questions:
       - ["AED 8,400", "8,400 AED", "8,400"]
       # Sucaba owes nothing
       - ["owes nothing", "nothing outstanding", "no outstanding", "no unpaid", "balance is zero", "zero balance", "unpaid invoices: none"]
-      - {any: ["Opening Bank Account"], known_gap: "invoice service description is not in the briefing data yet"}
+      # service name comes from rpt.RevenueLine (debt rows get a Service column)
+      - ["Opening Bank Account", "bank account"]
       - {any: ["1703"], known_gap: "client ids are not shown in answers yet"}
     must_not_include:
       - "32,517"   # Sucaba's lifetime invoice total: noise for this question
@@ -50,19 +55,33 @@ questions:
       - ["5 open tasks", "five open tasks", "5 tasks", "five tasks", "5 active tasks", "tasks: 5", "total tasks: 5"]
       - ["18 Apr 2027", "18 April 2027", "2027-04-18"]
       - ["no open quote", "open quotes: none", "no quotations", "no open quotations"]
-      - {any: ["Representative"], known_gap: "billing is not grouped by service yet"}
+      # billing by service (revenue section; real ServiceDescription values for SMX)
+      - ["Administration fee", "Consultancy fee"]
       - {any: ["SMX (Security Matters)", "Security Matters"], known_gap: "shareholder views are not in the catalog"}
       - {any: ["Zeren Browne"], known_gap: "officer views are not in the catalog"}
-      - {any: ["payslip", "payroll"], known_gap: "no recurring-billing checks yet"}
+      # recurring service flagged from ServiceDescription ("payslip" only appears in LineDescription)
+      - "Out of pocket fees"
+      - {any: ["payslip", "payroll"], known_gap: "payslip detail is in LineDescription, not ServiceDescription"}
 
   # ------------------------------------------------------------ variants
-  - id: q3_misspelled_client
+  # "Veridus" is one letter from both Veridis Advisors and Veridas Foundation: asking is right
+  - id: q3_ambiguous_client
     question: "how much does Veridus owe us?"
     expect_tools: [search_client]
+    expect_clarification: true
     max_steps: 5
     must_include:
       - "Veridis"
+      - "Veridas"
+
+  # a clear misspelling should get a direct answer
+  - id: q3b_misspelled_client
+    question: "how much does Veridis Advisers owe us?"
+    expect_tools: [search_client]
+    max_steps: 5
+    must_include:
       - ["AED 8,400", "8,400"]
+      - "AD2600282"
 
   - id: q4_single_client_debt_only
     question: "Does Sucaba Strategic Consulting have any unpaid invoices?"

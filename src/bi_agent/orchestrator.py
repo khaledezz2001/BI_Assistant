@@ -131,6 +131,40 @@ async def fetch_as_at(mcp_client: Any) -> dict[str, Any] | None:
     }
 
 
+_NARRATION = re.compile(
+    r"\b(let me|i now have|i(?:'ll| will) (?:now )?(?:present|provide|show|summari[sz]e|format|list|give)"
+    r"|now i(?:'ll| will)|here is a clear)\b",
+    re.IGNORECASE,
+)
+_NARRATION_SENTENCE = re.compile(
+    r"^\s*(?:let me|now let me|i now have|i(?:'ll| will) (?:now )?(?:present|provide|show|summari[sz]e|format|list|give)"
+    r"|now i(?:'ll| will))\b[^.!?\n]*[.!?]?\s*",
+    re.IGNORECASE,
+)
+
+
+def clean_answer(text: str) -> str:
+    """Remove model narration ("Let me present this clearly...") from a final answer.
+
+    If the first paragraph is narration and more text follows, drop that paragraph (the real
+    answer restates its content). Otherwise strip narration sentences at the start of paragraphs.
+    """
+    text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.DOTALL).strip()
+    paras = re.split(r"\n\s*\n", text)
+    if len(paras) > 1 and _NARRATION.search(paras[0]) and len(paras[0]) < 300:
+        paras = paras[1:]
+    cleaned = []
+    for para in paras:
+        while True:
+            new = _NARRATION_SENTENCE.sub("", para, count=1)
+            if new == para:
+                break
+            para = new
+        if para.strip():
+            cleaned.append(para)
+    return "\n\n".join(cleaned).strip() or text
+
+
 def _parse_json_object(raw: str) -> dict[str, Any] | None:
     text = (raw or "").strip()
     if not text:
@@ -247,7 +281,7 @@ class BIAgent:
                 tool_calls = msg.tool_calls or []
 
                 if not tool_calls:
-                    answer = (msg.content or "").strip()
+                    answer = clean_answer(msg.content or "")
                     return AgentResponse(
                         answer=answer,
                         tool_calls=traces,

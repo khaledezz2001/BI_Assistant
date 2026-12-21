@@ -17,6 +17,10 @@ Golden file format (evals/golden.yaml):
           - any: ["Opening Bank Account"]   # dict form, can be marked as a known gap:
             known_gap: "service description not in the briefing yet"
         must_not_include: ["32,517"]
+      - id: q3_ambiguous
+        question: "how much does Veridus owe?"
+        expect_clarification: true      # pass = the answer asks which client (no data date needed)
+        must_include: ["Veridis", "Veridas"]
 
 Matching ignores case, extra spaces and thousands separators ("AED 8,400" == "aed 8400").
 `known_gap` checks are reported but do not fail the question: they track what the
@@ -37,6 +41,10 @@ import yaml
 from .orchestrator import AgentResponse, BIAgent
 
 AS_AT_PATTERN = re.compile(r"\bas (at|of)\b", re.IGNORECASE)
+_THRESHOLD_BEFORE = re.compile(
+    r"\b(over|more than|less than|under|at least|above|below|older than|newer than|up to)\s*(aed\s*)?$",
+    re.IGNORECASE,
+)
 _NUM_PATTERN = re.compile(r"(?<![\w.])-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|(?<![\w.])-?\d+(?:\.\d+)?")
 
 
@@ -62,6 +70,7 @@ class GoldenQuestion:
     expect_tools: list[str] = field(default_factory=list)
     max_steps: int | None = None
     require_as_at: bool = True
+    expect_clarification: bool = False
     notes: str = ""
 
 
@@ -98,6 +107,7 @@ def load_golden(path: Path) -> GoldenSet:
                 expect_tools=list(q.get("expect_tools") or []),
                 max_steps=q.get("max_steps"),
                 require_as_at=bool(q.get("require_as_at", defaults.get("require_as_at", True))),
+                expect_clarification=bool(q.get("expect_clarification", False)),
                 notes=str(q.get("notes") or ""),
             )
         )
@@ -134,10 +144,13 @@ def unverified_numbers(answer: str, tool_outputs: list[str]) -> list[str]:
     for out in tool_outputs:
         seen |= _numbers(out)
     flagged = []
-    for raw in _NUM_PATTERN.findall(answer or ""):
+    for m in _NUM_PATTERN.finditer(answer or ""):
+        raw = m.group(0)
         val = round(float(raw.replace(",", "")), 2)
         is_year = "," not in raw and "." not in raw and 1900 <= val <= 2100
-        if abs(val) < 100 or is_year or val in seen:
+        # "over 700 days", "more than 300": rounded thresholds, not figures from the data
+        is_threshold = bool(_THRESHOLD_BEFORE.search(answer[max(0, m.start() - 20):m.start()]))
+        if abs(val) < 100 or is_year or is_threshold or val in seen:
             continue
         if raw not in flagged:
             flagged.append(raw)
@@ -193,8 +206,10 @@ def score_answer(q: GoldenQuestion, res: AgentResponse) -> QuestionResult:
         checks.append(CheckResult(f"calls {tool}", tool in called))
     if q.max_steps is not None:
         checks.append(CheckResult(f"steps <= {q.max_steps}", res.steps <= q.max_steps, f"took {res.steps}"))
-    if q.require_as_at:
+    if q.require_as_at and not q.expect_clarification:
         checks.append(CheckResult("states data date", bool(AS_AT_PATTERN.search(answer))))
+    if q.expect_clarification:
+        checks.append(CheckResult("asks the user to choose", "?" in answer))
     if "maximum number of tool-calling steps" in answer:
         checks.append(CheckResult("finished within step limit", False))
 

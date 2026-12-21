@@ -7,6 +7,7 @@ bound parameter, and every generated query still passes through the SQL guard.
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 import time
 from dataclasses import dataclass, field
@@ -17,6 +18,14 @@ import yaml
 from rapidfuzz import fuzz, process, utils
 
 from .catalog import Catalog
+from .client_insights import (
+    FlagConfig,
+    RevenueConfig,
+    analyse_revenue,
+    compute_flags,
+    enrich_debt_rows,
+    flags_section,
+)
 from .db import Executor
 from .sql_guard import validate_sql
 
@@ -64,6 +73,8 @@ class BusinessConfig:
     client_sources: list[ClientSource] = field(default_factory=list)
     sections: list[Section] = field(default_factory=list)
     cache_ttl_seconds: int = 600
+    revenue: RevenueConfig = field(default_factory=RevenueConfig)
+    flags: FlagConfig = field(default_factory=FlagConfig)
 
     @property
     def configured(self) -> bool:
@@ -100,6 +111,8 @@ class BusinessConfig:
             client_sources=sources,
             sections=sections,
             cache_ttl_seconds=int(client.get("cache_ttl_seconds", 600)),
+            revenue=RevenueConfig.from_dict(data.get("revenue")),
+            flags=FlagConfig.from_dict(data.get("flags")),
         )
 
     def validate(self, catalog: Catalog) -> list[str]:
@@ -125,6 +138,10 @@ class BusinessConfig:
                 problems.append(f"section '{sec.key}': view and client_column are required")
                 continue
             check(sec.view, [sec.client_column, *sec.columns], f"section '{sec.key}'")
+        if self.revenue.enabled:
+            check(self.revenue.view, self.revenue.columns(), "revenue")
+            if "?" not in self.revenue.client_filter:
+                problems.append("revenue: client_filter must contain at least one ? for the client id")
         return problems
 
 
@@ -207,6 +224,58 @@ class BusinessTools:
         kpi = f"SELECT {', '.join(kpi_parts)} FROM {self._fq(sec.view)} WHERE {where}"
         return detail, kpi
 
+    def build_revenue_sql(self) -> tuple[str, int]:
+        """Return (sql, number_of_client_id_params) for line-level billing."""
+        rc = self.config.revenue
+        cols = ", ".join(q(c) for c in rc.columns())
+        sql = (
+            f"SELECT TOP ({int(rc.max_rows)}) {cols} FROM {self._fq(rc.view)} "
+            f"WHERE ({rc.client_filter}) ORDER BY {q(rc.date_column)}"
+        )
+        return sql, rc.client_filter.count("?")
+
+    def _as_at(self) -> dt.date:
+        """Data date from rpt.RefreshStatus; falls back to today."""
+        try:
+            res = self._run(
+                "SELECT TOP 1 AsAtDate FROM rpt.RefreshStatus ORDER BY LastRefreshed DESC", max_rows=1
+            )
+            if res.rows and res.rows[0][0]:
+                v = res.rows[0][0]
+                if isinstance(v, dt.datetime):
+                    return v.date()
+                if isinstance(v, dt.date):
+                    return v
+                return dt.date.fromisoformat(str(v)[:10])
+        except Exception:
+            pass
+        return dt.date.today()
+
+    def _add_insights(self, cid: str, sections: list[dict[str, Any]], as_at: dt.date) -> None:
+        """Add the 'revenue' (billing by service) and 'flags' (points to raise) sections in place."""
+        by_key = {s["key"]: s for s in sections}
+        analysis = None
+        if self.config.revenue.enabled:
+            try:
+                sql, n = self.build_revenue_sql()
+                res = self._run(sql, (cid,) * n, max_rows=self.config.revenue.max_rows)
+                analysis = analyse_revenue(res.records(), self.config.revenue)
+                rev = analysis["section"]
+                if res.truncated:
+                    rev["note"] = f"Only the first {self.config.revenue.max_rows} billing lines were read."
+                enrich_debt_rows(by_key.get("debt"), analysis["invoice_services"])
+            except Exception as e:  # billing detail must not kill the briefing
+                rev = {"key": "revenue", "title": "What we billed, by service", "status": "error", "error": str(e)}
+            pos = next((i + 1 for i, s in enumerate(sections) if s["key"] == "sales"), 0)
+            sections.insert(pos, rev)
+            by_key["revenue"] = rev
+        if self.config.flags.enabled:
+            try:
+                flags = compute_flags(by_key, analysis, as_at, self.config.flags)
+                sections.append(flags_section(flags))
+            except Exception as e:
+                sections.append({"key": "flags", "title": "Points to raise", "status": "error", "error": str(e)})
+
     def get_client_briefing(self, client_id: str) -> dict[str, Any]:
         if not self.config.configured or not self.config.sections:
             return {"status": "not_configured", "message": "Briefing is not configured yet (business_tools.yaml)."}
@@ -243,12 +312,18 @@ class BusinessTools:
                 entry.update(status="error", error=str(e))
             sections.append(entry)
 
+        as_at = self._as_at()
+        self._add_insights(cid, sections, as_at)
+
         return {
             "status": "ok",
+            "as_at": as_at.isoformat(),
             "client": {"client_id": cid, "client_name": clients[cid]},
             "sections": sections,
             "instructions": (
                 "Write the briefing ONLY from these numbers. Do not invent figures. "
+                "For 'what did we sell' use the 'revenue' section (by service, fees vs disbursements). "
+                "For points to raise use the 'flags' section. "
                 "Mention sections with status 'not_available' or 'error' explicitly."
             ),
         }

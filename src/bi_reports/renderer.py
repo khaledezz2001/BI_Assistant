@@ -143,7 +143,7 @@ def render_briefing_docx(
             p.runs[0].font.color.rgb = RGBColor(0xB0, 0x00, 0x20)
             continue
         if status == "empty":
-            p = doc.add_paragraph("No active records for this client.")
+            p = doc.add_paragraph("Nothing to raise." if key == "flags" else "No active records for this client.")
             p.runs[0].font.color.rgb = _MUTED
             continue
 

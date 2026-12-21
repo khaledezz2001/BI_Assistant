@@ -101,3 +101,40 @@ briefing:
       kpis:
         wip_net_value_local: SUM(NetValueLocal)
         on_hold_count: SUM(CASE WHEN IsOnHold = 1 THEN 1 ELSE 0 END)
+
+# ---------------------------------------------------------------- billing by service
+# Line-level billing used for "what did we sell", service names on unpaid invoices and the
+# recurring-billing checks. RevenueLine has no client id column, so clients are matched through
+# their invoice numbers in NavSalesInvoice. Every ? is bound to the client id.
+# Verify after changes: total_net_local for a client should equal NavSalesInvoice net_total_aed.
+revenue:
+  view: RevenueLine
+  client_filter: >-
+    InvoiceNo COLLATE DATABASE_DEFAULT IN (
+    SELECT NavDocumentNo COLLATE DATABASE_DEFAULT FROM rpt.NavSalesInvoice WHERE CustomerNo = ?
+    UNION SELECT R2InvoiceNo COLLATE DATABASE_DEFAULT FROM rpt.NavSalesInvoice WHERE CustomerNo = ?)
+  invoice_column: InvoiceNo
+  date_column: InvoiceDate
+  service_column: ServiceDescription
+  category_column: RevenueCategory     # Fee / Disbursement
+  amount_column: NetAmountLocal
+  vat_column: VATAmount
+  rate_column: RateToLocal
+  doc_kind_column: DocKind
+  credit_kinds: [Credit Memo, Credit Note, CreditMemo, Credit]
+  max_rows: 5000
+  top_services: 12
+
+# ---------------------------------------------------------------- points to raise
+# Rule-based checks computed in code (src/bi_mcp/client_insights.py). Amounts are local (AED).
+flags:
+  enabled: true
+  old_invoice_days: 180
+  small_invoice_max: 1000
+  small_invoice_days: 90
+  stale_quote_days: 180
+  recurring_min_months: 3
+  recurring_max_gap_days: 100
+  recurring_stopped_factor: 2.0
+  concentration_share: 0.5
+  max_flags: 8
