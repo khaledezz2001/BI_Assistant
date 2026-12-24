@@ -174,6 +174,112 @@ views:
     type: date
     nullable: false
     description: ''
+  - name: ClientCode
+    type: nvarchar(20)
+    nullable: true
+    description: ''
+  business_rules: []
+  example_questions: []
+- name: AltusNomineePosition
+  description: ''
+  grain: ''
+  columns:
+  - name: CompanyCode
+    type: varchar(20)
+    nullable: false
+    description: ''
+  - name: BillingCompany
+    type: varchar(10)
+    nullable: true
+    description: ''
+  - name: ClientCode
+    type: nvarchar(10)
+    nullable: true
+    description: ''
+  - name: ClientName
+    type: nvarchar(100)
+    nullable: true
+    description: ''
+  - name: Jurisdiction
+    type: nvarchar(20)
+    nullable: true
+    description: ''
+  - name: JobController
+    type: nvarchar(10)
+    nullable: true
+    description: ''
+  - name: InvoicingStatus
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: ClientStage
+    type: varchar(15)
+    nullable: true
+    description: ''
+  - name: IsClientClosed
+    type: int
+    nullable: true
+    description: ''
+  - name: Role
+    type: varchar(17)
+    nullable: false
+    description: ''
+  - name: RoleDetail
+    type: nvarchar(150)
+    nullable: true
+    description: ''
+  - name: AppointmentType
+    type: varchar(19)
+    nullable: false
+    description: ''
+  - name: PositionKey
+    type: int
+    nullable: true
+    description: ''
+  - name: AltusEntityCode
+    type: int
+    nullable: true
+    description: ''
+  - name: AltusEntityName
+    type: nvarchar(500)
+    nullable: true
+    description: ''
+  - name: AltusEntityType
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: StartDate
+    type: date
+    nullable: false
+    description: ''
+  - name: EndDate
+    type: date
+    nullable: true
+    description: ''
+  - name: IsActive
+    type: int
+    nullable: false
+    description: ''
+  - name: IsOpenOnClosedClient
+    type: int
+    nullable: false
+    description: ''
+  - name: YearsInRole
+    type: numeric(18,6)
+    nullable: true
+    description: ''
+  - name: Shares
+    type: numeric(18,0)
+    nullable: true
+    description: ''
+  - name: Percentage
+    type: decimal(18,2)
+    nullable: true
+    description: ''
+  - name: AsAtDate
+    type: date
+    nullable: false
+    description: ''
   business_rules: []
   example_questions: []
 - name: BalanceSheet
@@ -236,7 +342,7 @@ views:
     description: ''
   - name: ChargeHeaderID
     type: int
-    nullable: false
+    nullable: true
     description: ''
   - name: ClientCode
     type: nchar(10)
@@ -354,7 +460,7 @@ views:
     description: ''
   - name: ChargeHeaderID
     type: int
-    nullable: false
+    nullable: true
     description: ''
   - name: ChargeLineID
     type: int
@@ -462,6 +568,534 @@ views:
     description: ''
   business_rules: []
   example_questions: []
+- name: Client
+  description: ''
+  grain: ''
+  columns:
+  - name: CompanyCode
+    type: varchar(20)
+    nullable: true
+    description: ''
+  - name: ClientCode
+    type: nvarchar(20)
+    nullable: true
+    description: ''
+  - name: ClientName
+    type: nvarchar(100)
+    nullable: true
+    description: ''
+  - name: SearchName
+    type: nvarchar(100)
+    nullable: true
+    description: ''
+  - name: Jurisdiction
+    type: nvarchar(20)
+    nullable: true
+    description: ''
+  - name: DefaultBillingCompany
+    type: varchar(10)
+    nullable: true
+    description: ''
+  - name: InScopeReason
+    type: varchar(57)
+    nullable: false
+    description: ''
+  - name: InvoicingStatus
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: ClientStage
+    type: varchar(17)
+    nullable: false
+    description: ''
+  - name: IsClientClosed
+    type: int
+    nullable: false
+    description: ''
+  - name: JobController
+    type: nvarchar(10)
+    nullable: true
+    description: ''
+  - name: IsTrustOrIndividual
+    type: bit
+    nullable: true
+    description: ''
+  - name: IsHighRisk
+    type: bit
+    nullable: true
+    description: ''
+  - name: IsInternal
+    type: int
+    nullable: false
+    description: ''
+  - name: ClosingDate
+    type: date
+    nullable: true
+    description: ''
+  - name: Invoices
+    type: int
+    nullable: false
+    description: ''
+  - name: FirstInvoiceDate
+    type: date
+    nullable: true
+    description: ''
+  - name: LastInvoiceDate
+    type: date
+    nullable: true
+    description: ''
+  - name: FeesLocalYTD
+    type: decimal(18,2)
+    nullable: true
+    description: ''
+  - name: FeesLocalLast12m
+    type: decimal(18,2)
+    nullable: true
+    description: ''
+  - name: FeesLocalAllTime
+    type: decimal(18,2)
+    nullable: true
+    description: ''
+  - name: DebtLCY
+    type: decimal(18,2)
+    nullable: true
+    description: ''
+  - name: DebtOver90LCY
+    type: decimal(18,2)
+    nullable: true
+    description: ''
+  - name: OpenQuotes
+    type: int
+    nullable: false
+    description: ''
+  - name: OpenQuoteValueLocal
+    type: decimal(18,2)
+    nullable: true
+    description: ''
+  - name: WIPCharges
+    type: int
+    nullable: false
+    description: ''
+  - name: WIPValueLocal
+    type: decimal(18,2)
+    nullable: true
+    description: ''
+  - name: OpenTasks
+    type: int
+    nullable: false
+    description: ''
+  - name: OverdueTasks
+    type: int
+    nullable: false
+    description: ''
+  - name: UAELicences
+    type: int
+    nullable: false
+    description: ''
+  - name: ActivePositions
+    type: int
+    nullable: false
+    description: ''
+  - name: AsAtDate
+    type: date
+    nullable: false
+    description: ''
+  - name: JobControllerName
+    type: nvarchar(200)
+    nullable: true
+    description: ''
+  business_rules: []
+  example_questions: []
+- name: ClientPosition
+  description: ''
+  grain: ''
+  columns:
+  - name: CompanyCode
+    type: varchar(20)
+    nullable: false
+    description: ''
+  - name: BillingCompany
+    type: varchar(10)
+    nullable: true
+    description: ''
+  - name: ClientCode
+    type: nvarchar(10)
+    nullable: true
+    description: ''
+  - name: ClientName
+    type: nvarchar(100)
+    nullable: true
+    description: ''
+  - name: Jurisdiction
+    type: nvarchar(20)
+    nullable: true
+    description: ''
+  - name: ClientJobController
+    type: nvarchar(10)
+    nullable: true
+    description: ''
+  - name: Role
+    type: varchar(17)
+    nullable: false
+    description: ''
+  - name: RoleDetail
+    type: nvarchar(150)
+    nullable: true
+    description: ''
+  - name: PositionKey
+    type: int
+    nullable: true
+    description: ''
+  - name: EntityCode
+    type: int
+    nullable: true
+    description: ''
+  - name: EntityName
+    type: nvarchar(500)
+    nullable: true
+    description: ''
+  - name: EntityType
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: IsCorporate
+    type: int
+    nullable: false
+    description: ''
+  - name: LinkedClientCode
+    type: nvarchar(10)
+    nullable: true
+    description: ''
+  - name: IsAltusEntity
+    type: int
+    nullable: false
+    description: ''
+  - name: IsPEP
+    type: int
+    nullable: false
+    description: ''
+  - name: EntityCountry
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: EntityStatus
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: EntityStatusState
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: EntityStatusScope
+    type: varchar(13)
+    nullable: true
+    description: ''
+  - name: StartDate
+    type: date
+    nullable: false
+    description: ''
+  - name: EndDate
+    type: date
+    nullable: true
+    description: ''
+  - name: IsActive
+    type: int
+    nullable: false
+    description: ''
+  - name: Shares
+    type: numeric(18,0)
+    nullable: true
+    description: ''
+  - name: Percentage
+    type: decimal(18,2)
+    nullable: true
+    description: ''
+  - name: AlternateEntityCode
+    type: int
+    nullable: true
+    description: ''
+  - name: AuthInstruction
+    type: nchar(1)
+    nullable: true
+    description: ''
+  - name: AuthEmail
+    type: nchar(1)
+    nullable: true
+    description: ''
+  - name: AuthPhone
+    type: nchar(1)
+    nullable: true
+    description: ''
+  - name: AuthDigital
+    type: nchar(1)
+    nullable: true
+    description: ''
+  business_rules: []
+  example_questions: []
+- name: ClientStructureExceptions
+  description: ''
+  grain: ''
+  columns:
+  - name: ExceptionCode
+    type: int
+    nullable: false
+    description: ''
+  - name: Exception
+    type: varchar(52)
+    nullable: false
+    description: ''
+  - name: CompanyCode
+    type: varchar(20)
+    nullable: false
+    description: ''
+  - name: BillingCompany
+    type: varchar(10)
+    nullable: true
+    description: ''
+  - name: ClientCode
+    type: nvarchar(10)
+    nullable: true
+    description: ''
+  - name: ClientName
+    type: nvarchar(100)
+    nullable: true
+    description: ''
+  - name: JobController
+    type: nvarchar(10)
+    nullable: true
+    description: ''
+  - name: InvoicingStatus
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: ClientStage
+    type: varchar(15)
+    nullable: true
+    description: ''
+  - name: IsClientClosed
+    type: int
+    nullable: true
+    description: ''
+  - name: IsRelevant
+    type: int
+    nullable: false
+    description: ''
+  - name: Role
+    type: varchar(17)
+    nullable: false
+    description: ''
+  - name: PositionKey
+    type: int
+    nullable: true
+    description: ''
+  - name: EntityCode
+    type: int
+    nullable: true
+    description: ''
+  - name: EntityName
+    type: nvarchar(1000)
+    nullable: true
+    description: ''
+  - name: Detail
+    type: nvarchar(200)
+    nullable: true
+    description: ''
+  - name: AsAtDate
+    type: date
+    nullable: true
+    description: ''
+  business_rules: []
+  example_questions: []
+- name: ClientStructureSummary
+  description: ''
+  grain: ''
+  columns:
+  - name: CompanyCode
+    type: varchar(20)
+    nullable: false
+    description: ''
+  - name: BillingCompany
+    type: varchar(10)
+    nullable: true
+    description: ''
+  - name: ClientCode
+    type: nvarchar(10)
+    nullable: true
+    description: ''
+  - name: ClientName
+    type: nvarchar(100)
+    nullable: true
+    description: ''
+  - name: Jurisdiction
+    type: nvarchar(20)
+    nullable: true
+    description: ''
+  - name: JobController
+    type: nvarchar(10)
+    nullable: true
+    description: ''
+  - name: IsTrustOrIndividual
+    type: bit
+    nullable: true
+    description: ''
+  - name: InvoicingStatus
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: ClientStage
+    type: varchar(15)
+    nullable: false
+    description: ''
+  - name: IsClientClosed
+    type: int
+    nullable: false
+    description: ''
+  - name: BillingGroup
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: SalesGroup
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: Source
+    type: nvarchar(75)
+    nullable: true
+    description: ''
+  - name: Agent
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: ModeOfClosure
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: Accountant
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: Auditor
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: ServiceProvider
+    type: nvarchar(100)
+    nullable: true
+    description: ''
+  - name: PPAStatus
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: MAStatus
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: AONStatus
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: ShareCertificateStatus
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: DeclarationOfTrustStatus
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: IsHighRisk
+    type: bit
+    nullable: true
+    description: ''
+  - name: ClosingDate
+    type: date
+    nullable: true
+    description: ''
+  - name: AltusResignationDate
+    type: date
+    nullable: true
+    description: ''
+  - name: HasStructure
+    type: int
+    nullable: false
+    description: ''
+  - name: ActivePositions
+    type: int
+    nullable: false
+    description: ''
+  - name: ActiveOfficers
+    type: int
+    nullable: false
+    description: ''
+  - name: ActiveDirectors
+    type: int
+    nullable: false
+    description: ''
+  - name: ActiveSecretaries
+    type: int
+    nullable: false
+    description: ''
+  - name: ActiveManagers
+    type: int
+    nullable: false
+    description: ''
+  - name: ActiveShareholders
+    type: int
+    nullable: false
+    description: ''
+  - name: CorporateShareholders
+    type: int
+    nullable: false
+    description: ''
+  - name: ActiveUBOs
+    type: int
+    nullable: false
+    description: ''
+  - name: ActivePoA
+    type: int
+    nullable: false
+    description: ''
+  - name: ActiveAuthorisedPersons
+    type: int
+    nullable: false
+    description: ''
+  - name: PEPEntities
+    type: int
+    nullable: false
+    description: ''
+  - name: AltusOfficerPositions
+    type: int
+    nullable: false
+    description: ''
+  - name: UBOPercentTotal
+    type: decimal(38,2)
+    nullable: true
+    description: ''
+  - name: UBOCheck
+    type: varchar(8)
+    nullable: false
+    description: ''
+  - name: IssuedCapital
+    type: decimal(18,2)
+    nullable: true
+    description: ''
+  - name: ShareValue
+    type: decimal(18,2)
+    nullable: true
+    description: ''
+  - name: ShareCurrency
+    type: nchar(10)
+    nullable: true
+    description: ''
+  - name: ExpectedShares
+    type: decimal(38,20)
+    nullable: true
+    description: ''
+  - name: SharesHeld
+    type: numeric(38,0)
+    nullable: true
+    description: ''
+  business_rules: []
+  example_questions: []
 - name: CommissionCandidateLine
   description: ''
   grain: ''
@@ -537,6 +1171,10 @@ views:
   - name: Svc
     type: nvarchar(2000)
     nullable: false
+    description: ''
+  - name: ClientCode
+    type: nvarchar(20)
+    nullable: true
     description: ''
   - name: IsSuspect
     type: int
@@ -632,6 +1270,10 @@ views:
     type: int
     nullable: true
     description: ''
+  - name: ClientCode
+    type: nvarchar(20)
+    nullable: true
+    description: ''
   business_rules: []
   example_questions: []
 - name: CreditorsControlTie
@@ -670,7 +1312,7 @@ views:
     description: ''
   - name: ProposalID
     type: int
-    nullable: false
+    nullable: true
     description: ''
   - name: ProspectName
     type: nvarchar(100)
@@ -912,6 +1554,60 @@ views:
     description: ''
   - name: MapStatus
     type: varchar(21)
+    nullable: false
+    description: ''
+  business_rules: []
+  example_questions: []
+- name: JobController
+  description: ''
+  grain: ''
+  columns:
+  - name: JobControllerCode
+    type: nvarchar(20)
+    nullable: true
+    description: ''
+  - name: JobControllerName
+    type: nvarchar(200)
+    nullable: true
+    description: ''
+  - name: IsShared
+    type: int
+    nullable: false
+    description: ''
+  - name: PrimaryCode
+    type: nvarchar(20)
+    nullable: true
+    description: ''
+  - name: PrimaryName
+    type: nvarchar(100)
+    nullable: true
+    description: ''
+  - name: PrimaryUserCode
+    type: nvarchar(100)
+    nullable: true
+    description: ''
+  - name: SecondCode
+    type: nvarchar(20)
+    nullable: true
+    description: ''
+  - name: SecondName
+    type: nvarchar(100)
+    nullable: true
+    description: ''
+  - name: SecondUserCode
+    type: nvarchar(100)
+    nullable: true
+    description: ''
+  - name: Register2Name
+    type: nvarchar(200)
+    nullable: true
+    description: ''
+  - name: IsCurrent
+    type: int
+    nullable: false
+    description: ''
+  - name: IsNotAPerson
+    type: int
     nullable: false
     description: ''
   business_rules: []
@@ -1314,6 +2010,10 @@ views:
     type: int
     nullable: false
     description: ''
+  - name: ClientCode
+    type: nvarchar(20)
+    nullable: true
+    description: ''
   business_rules: []
   example_questions: []
 - name: OpenQuote
@@ -1326,7 +2026,7 @@ views:
     description: ''
   - name: ChargeHeaderID
     type: int
-    nullable: false
+    nullable: true
     description: ''
   - name: ClientCode
     type: nchar(10)
@@ -1676,7 +2376,7 @@ views:
     description: ''
   - name: ChargeHeaderID
     type: int
-    nullable: false
+    nullable: true
     description: ''
   - name: ClientCode
     type: nvarchar(10)
@@ -1950,6 +2650,110 @@ views:
     type: date
     nullable: true
     description: ''
+  - name: ClientCode
+    type: nvarchar(20)
+    nullable: true
+    description: ''
+  business_rules: []
+  example_questions: []
+- name: RevenueRecon
+  description: ''
+  grain: ''
+  columns:
+  - name: CompanyCode
+    type: varchar(20)
+    nullable: true
+    description: ''
+  - name: RevenueYear
+    type: int
+    nullable: true
+    description: ''
+  - name: BaseRef
+    type: nvarchar(30)
+    nullable: true
+    description: ''
+  - name: Cause
+    type: varchar(50)
+    nullable: false
+    description: ''
+  - name: R2ThirdPartyFeeLocal
+    type: decimal(38,6)
+    nullable: true
+    description: ''
+  - name: R2InternalFeeLocal
+    type: decimal(38,6)
+    nullable: true
+    description: ''
+  - name: NavRevenueLocal
+    type: decimal(38,20)
+    nullable: true
+    description: ''
+  - name: NavDisbursementIncome411102
+    type: decimal(38,20)
+    nullable: true
+    description: ''
+  - name: Difference
+    type: decimal(38,6)
+    nullable: true
+    description: ''
+  - name: R2Docs
+    type: int
+    nullable: true
+    description: ''
+  - name: NavDocs
+    type: int
+    nullable: true
+    description: ''
+  - name: NavOnlyDocs
+    type: int
+    nullable: true
+    description: ''
+  - name: UnpostedDocs
+    type: int
+    nullable: true
+    description: ''
+  - name: OverrideReason
+    type: varchar(400)
+    nullable: true
+    description: ''
+  - name: Documents
+    type: nvarchar(max)
+    nullable: true
+    description: ''
+  business_rules: []
+  example_questions: []
+- name: RevenueReconSummary
+  description: ''
+  grain: ''
+  columns:
+  - name: CompanyCode
+    type: varchar(20)
+    nullable: true
+    description: ''
+  - name: RevenueYear
+    type: int
+    nullable: true
+    description: ''
+  - name: Cause
+    type: varchar(50)
+    nullable: false
+    description: ''
+  - name: Refs
+    type: int
+    nullable: true
+    description: ''
+  - name: R2ThirdPartyFeeLocal
+    type: decimal(38,6)
+    nullable: true
+    description: ''
+  - name: NavRevenueLocal
+    type: decimal(38,20)
+    nullable: true
+    description: ''
+  - name: Difference
+    type: decimal(38,6)
+    nullable: true
+    description: ''
   business_rules: []
   example_questions: []
 - name: RevenueVsNav
@@ -2056,6 +2860,40 @@ views:
     type: decimal(38,2)
     nullable: true
     description: ''
+  - name: ClientCode
+    type: nvarchar(20)
+    nullable: true
+    description: ''
+  business_rules: []
+  example_questions: []
+- name: Staff
+  description: ''
+  grain: ''
+  columns:
+  - name: UserCode
+    type: nvarchar(100)
+    nullable: true
+    description: ''
+  - name: AccountName
+    type: nvarchar(100)
+    nullable: true
+    description: ''
+  - name: StaffName
+    type: nvarchar(100)
+    nullable: true
+    description: ''
+  - name: LoginType
+    type: varchar(22)
+    nullable: false
+    description: ''
+  - name: Register2Role
+    type: nvarchar(10)
+    nullable: true
+    description: ''
+  - name: IsCurrent
+    type: int
+    nullable: false
+    description: ''
   business_rules: []
   example_questions: []
 - name: StatementAccount
@@ -2126,7 +2964,7 @@ views:
     description: ''
   - name: TaskKey
     type: int
-    nullable: false
+    nullable: true
     description: ''
   - name: Scope
     type: nvarchar(50)
@@ -2312,7 +3150,7 @@ views:
     description: ''
   - name: TaskKey
     type: int
-    nullable: false
+    nullable: true
     description: ''
   - name: Employee_Domain_Code
     type: nvarchar(50)
@@ -2325,6 +3163,178 @@ views:
   - name: Via
     type: nvarchar(100)
     nullable: true
+    description: ''
+  business_rules: []
+  example_questions: []
+- name: UAELicence
+  description: ''
+  grain: ''
+  columns:
+  - name: CompanyCode
+    type: varchar(20)
+    nullable: false
+    description: ''
+  - name: BillingCompany
+    type: varchar(10)
+    nullable: true
+    description: ''
+  - name: ClientCode
+    type: nvarchar(10)
+    nullable: true
+    description: ''
+  - name: ClientName
+    type: nvarchar(100)
+    nullable: true
+    description: ''
+  - name: Jurisdiction
+    type: nvarchar(20)
+    nullable: true
+    description: ''
+  - name: JobController
+    type: nvarchar(10)
+    nullable: true
+    description: ''
+  - name: ClientStage
+    type: varchar(15)
+    nullable: false
+    description: ''
+  - name: IsClientClosed
+    type: int
+    nullable: false
+    description: ''
+  - name: LicenceKey
+    type: int
+    nullable: true
+    description: ''
+  - name: LicenceNumber
+    type: nvarchar(50)
+    nullable: false
+    description: ''
+  - name: LicenceType
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: RenewalTasks
+    type: int
+    nullable: false
+    description: ''
+  - name: OpenRenewalTasks
+    type: int
+    nullable: false
+    description: ''
+  - name: LastClosedRenewalDue
+    type: date
+    nullable: true
+    description: ''
+  - name: NextRenewalTaskKey
+    type: int
+    nullable: true
+    description: ''
+  - name: NextRenewalTaskType
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: NextRenewalStatus
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: NextRenewalDue
+    type: date
+    nullable: true
+    description: ''
+  - name: DaysToRenewal
+    type: int
+    nullable: true
+    description: ''
+  - name: RenewalBucket
+    type: varchar(22)
+    nullable: false
+    description: ''
+  - name: AsAtDate
+    type: date
+    nullable: false
+    description: ''
+  business_rules: []
+  example_questions: []
+- name: UAEPersonRenewal
+  description: ''
+  grain: ''
+  columns:
+  - name: CompanyCode
+    type: varchar(20)
+    nullable: false
+    description: ''
+  - name: CompanySource
+    type: varchar(20)
+    nullable: true
+    description: ''
+  - name: LinkClientCode
+    type: nvarchar(10)
+    nullable: true
+    description: ''
+  - name: LinkClientName
+    type: nvarchar(100)
+    nullable: true
+    description: ''
+  - name: JobController
+    type: nvarchar(10)
+    nullable: true
+    description: ''
+  - name: LinkClientStage
+    type: varchar(15)
+    nullable: true
+    description: ''
+  - name: LinkClientIsClosed
+    type: int
+    nullable: true
+    description: ''
+  - name: EmployerClientCode
+    type: nvarchar(10)
+    nullable: true
+    description: ''
+  - name: JobTitle
+    type: nvarchar(100)
+    nullable: true
+    description: ''
+  - name: EntityCode
+    type: int
+    nullable: false
+    description: ''
+  - name: EntityName
+    type: nvarchar(500)
+    nullable: true
+    description: ''
+  - name: EntityStatus
+    type: nvarchar(50)
+    nullable: true
+    description: ''
+  - name: VisaType
+    type: nvarchar(25)
+    nullable: true
+    description: ''
+  - name: Document
+    type: varchar(19)
+    nullable: false
+    description: ''
+  - name: StartDate
+    type: date
+    nullable: true
+    description: ''
+  - name: ExpiryDate
+    type: date
+    nullable: true
+    description: ''
+  - name: DaysToExpiry
+    type: int
+    nullable: true
+    description: ''
+  - name: ExpiryBucket
+    type: varchar(24)
+    nullable: false
+    description: ''
+  - name: AsAtDate
+    type: date
+    nullable: false
     description: ''
   business_rules: []
   example_questions: []
