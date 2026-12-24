@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import datetime as dt
 import decimal
+import re
 import statistics
-from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
@@ -26,6 +26,8 @@ class RevenueConfig:
     invoice_column: str = "InvoiceNo"
     date_column: str = "InvoiceDate"
     service_column: str = "ServiceDescription"
+    # Free-text line wording ("Payslip fee - Jul 2026"). Optional: gives detail below the service.
+    line_column: str = ""
     category_column: str = "RevenueCategory"
     amount_column: str = "NetAmountLocal"
     vat_column: str = "VATAmount"
@@ -34,14 +36,14 @@ class RevenueConfig:
     # DocKind values that are credit notes. Their amounts are made negative if stored positive.
     credit_kinds: list[str] = field(default_factory=lambda: ["Credit Memo", "Credit Note", "CreditMemo", "Credit"])
     max_rows: int = 5000
-    top_services: int = 12
+    top_services: int = 15
 
     @property
     def enabled(self) -> bool:
         return bool(self.view and self.client_filter)
 
     def columns(self) -> list[str]:
-        cols = [self.invoice_column, self.date_column, self.service_column, self.category_column,
+        cols = [self.invoice_column, self.date_column, self.service_column, self.line_column, self.category_column,
                 self.amount_column, self.vat_column, self.rate_column, self.doc_kind_column]
         return [c for c in cols if c]
 
@@ -65,6 +67,8 @@ class FlagConfig:
     recurring_max_gap_days: int = 100    # only monthly/quarterly patterns can "stop"
     recurring_stopped_factor: float = 2.0  # stopped if silent for factor x the usual gap
     concentration_share: float = 0.5     # one service >= this share of fees
+    renewal_days: int = 60               # licences and visas expiring within this many days
+    max_stopped: int = 3                 # at most this many "stopped" points (largest first)
     max_flags: int = 8
 
     @classmethod
@@ -123,6 +127,32 @@ def _clean(text: Any, limit: int = 80) -> str:
     return t if len(t) <= limit else t[: limit - 1] + "…"
 
 
+_MONTH = r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+_PERIOD = re.compile(
+    rf"\b\d{{1,2}}(?:st|nd|rd|th)?[\s/.-]+{_MONTH}\b(?:[\s/.,'-]*\d{{2,4}}\b)?"  # 28 Jul 2026
+    rf"|\b{_MONTH}[\s/.,'-]*\d{{2,4}}\b"                                       # Jul 2026
+    r"|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b"                                     # 28/07/2026
+    r"|\b\d{4}-\d{2}(?:-\d{2})?\b|\b(?:19|20)\d{2}\b|\bq[1-4]\b"
+    rf"|(?<=[-–(,/])\s*{_MONTH}(?=\s*(?:$|[-–),/]))|\b(?:for|month of|to)\s+{_MONTH}\b|\b{_MONTH}\s*$",
+    re.IGNORECASE,
+)
+
+
+def service_label(text: Any, limit: int = 80) -> str:
+    """Line wording without its period, so the same service groups across months.
+
+    'Payslip fee - Jul 2026' and 'Payslip fee for August 2026' -> 'Payslip fee'
+    """
+    raw = " ".join(str(text or "").split())
+    t = _PERIOD.sub(" ", raw)
+    t = re.sub(r"\(\s*[-–,/]*\s*\)", " ", t)
+    t = re.sub(r"\b(?:for the month(?: of)?|the month of|month of|for the|for|from|to|period)\s*(?=$|[-–,;:)])", " ", t, flags=re.I)
+    t = re.sub(r"\s+([,;:)])", r"\1", " ".join(t.split()))
+    t = t.strip(" -–,;:./")
+    t = re.sub(r"\s+(?:for|from|to|for the month of|period)$", "", t, flags=re.I).strip(" -–,;:./")
+    return _clean(t or raw, limit)
+
+
 def _category(raw: Any) -> str:
     t = str(raw or "").lower()
     if "fee" in t:
@@ -146,6 +176,7 @@ def analyse_revenue(rows: Iterable[dict[str, Any]], cfg: RevenueConfig) -> dict[
     """
     credit = {k.lower() for k in cfg.credit_kinds}
     by_service: dict[tuple[str, str], dict[str, Any]] = {}
+    by_group: dict[tuple[str, str], float] = {}
     totals = {"fees": 0.0, "disbursements": 0.0, "other": 0.0}
     invoices: dict[str, dict[str, Any]] = {}
     dates: list[dt.date] = []
@@ -153,7 +184,9 @@ def analyse_revenue(rows: Iterable[dict[str, Any]], cfg: RevenueConfig) -> dict[
     for r in rows:
         inv = str(_get(r, cfg.invoice_column, default="") or "").strip()
         day = _date(_get(r, cfg.date_column))
-        service = _clean(_get(r, cfg.service_column)) or "(no service name)"
+        group = _clean(_get(r, cfg.service_column)) or "(no service name)"
+        line = _clean(_get(r, cfg.line_column)) if cfg.line_column else ""
+        service = service_label(line) if line else group
         cat = _category(_get(r, cfg.category_column))
         amount = _num(_get(r, cfg.amount_column))
         rate = _num(_get(r, cfg.rate_column)) or 1.0
@@ -166,7 +199,9 @@ def analyse_revenue(rows: Iterable[dict[str, Any]], cfg: RevenueConfig) -> dict[
         if day:
             dates.append(day)
 
-        s = by_service.setdefault((service, cat), {"invoices": set(), "net": 0.0, "days": []})
+        by_group[(group, cat)] = by_group.get((group, cat), 0.0) + amount
+        s = by_service.setdefault((service.lower(), cat),
+                                  {"name": service, "group": group, "invoices": set(), "net": 0.0, "days": []})
         s["net"] += amount
         if inv:
             s["invoices"].add(inv)
@@ -175,18 +210,22 @@ def analyse_revenue(rows: Iterable[dict[str, Any]], cfg: RevenueConfig) -> dict[
 
         if inv:
             i = invoices.setdefault(inv, {"services": [], "net_local": 0.0, "vat_local": 0.0})
-            if service not in i["services"]:
-                i["services"].append(service)
+            # full wording here (with its period): "Consultancy fee: Payslip fee - Jul 2026"
+            what = group if not line or line.lower() == group.lower() else f"{group}: {line}"
+            if what not in i["services"]:
+                i["services"].append(what)
             i["net_local"] += amount
             i["vat_local"] += vat
 
     service_rows = []
     recurring = []
-    for (service, cat), s in by_service.items():
+    for (_, cat), s in by_service.items():
+        service = s["name"]
         months = sorted({(d.year, d.month) for d in s["days"]})
         days = sorted(set(s["days"]))
         service_rows.append({
             "Service": service,
+            **({"Group": s["group"]} if cfg.line_column else {}),
             "Category": cat,
             "NetLocal": round(s["net"], 2),
             "Documents": len(s["invoices"]),
@@ -227,8 +266,13 @@ def analyse_revenue(rows: Iterable[dict[str, Any]], cfg: RevenueConfig) -> dict[
         "rows": shown,
         "rows_shown": len(shown),
         "rows_total": len(service_rows),
-        "recurring": recurring,
+        "recurring": [r for r in recurring if r["category"] == "fees"][:10],
     }
+    if cfg.line_column:
+        section["groups"] = [
+            {"Group": g, "Category": c, "NetLocal": round(n, 2)}
+            for (g, c), n in sorted(by_group.items(), key=lambda x: -abs(x[1]))
+        ]
     for i in invoices.values():
         i["net_local"] = round(i["net_local"], 2)
         i["vat_local"] = round(i["vat_local"], 2)
@@ -245,7 +289,11 @@ def enrich_debt_rows(debt_section: dict[str, Any] | None, invoice_services: dict
     for row in debt_section["rows"]:
         doc = str(_get(row, *doc_columns, default="") or "").strip()
         info = invoice_services.get(doc)
-        row["Service"] = "; ".join(info["services"]) if info else ""
+        if info:
+            extra = len(info["services"]) - 3
+            row["Service"] = "; ".join(info["services"][:3]) + (f"; +{extra} more" if extra > 0 else "")
+        else:
+            row["Service"] = ""
         matched += bool(info)
     return matched
 
@@ -287,8 +335,11 @@ def compute_flags(sections: dict[str, dict[str, Any]], revenue: dict[str, Any] |
         elif days > cfg.old_invoice_days:
             add("high", "old_invoice", f"{doc}{what}: {_money(amount)} unpaid and {days} days overdue.")
 
-    # --- recurring billing that stopped
+    # --- recurring fees that stopped (disbursements follow activity, so they never "stop")
+    stopped = 0
     for rec in recurring:
+        if rec.get("category") != "fees" or stopped >= cfg.max_stopped:
+            continue
         last = _date(rec.get("last_billed"))
         gap = int(rec.get("typical_gap_days") or 0)
         if not last or rec.get("months_billed", 0) < cfg.recurring_min_months or not gap:
@@ -297,6 +348,7 @@ def compute_flags(sections: dict[str, dict[str, Any]], revenue: dict[str, Any] |
             continue
         silent = (as_at - last).days
         if silent > max(cfg.recurring_stopped_factor * gap, 45):
+            stopped += 1
             add("high", "recurring_stopped",
                 f"'{rec['service']}' was billed every ~{gap} days ({rec['months_billed']} months) "
                 f"until {_fmt_day(last)}, and not since ({silent} days). Has the service stopped, "
@@ -320,6 +372,36 @@ def compute_flags(sections: dict[str, dict[str, Any]], revenue: dict[str, Any] |
         add("medium", "cancellation_vs_open_task",
             f"'{c['Service']}' was billed (last {_fmt_day(_date(c.get('LastBilled')))}), but "
             f"{len(open_visa)} visa task(s) are still open. If someone left, close their task.")
+
+    # --- company structure
+    issues: dict[str, int] = {}
+    for r in (sections.get("structure_issues") or {}).get("rows") or []:
+        name = _clean(_get(r, "Exception"))
+        if name:
+            issues[name] = issues.get(name, 0) + 1
+    for name, n in issues.items():
+        add("medium", "structure_issue", f"Company structure: {name}{f' ({n} records)' if n > 1 else ''}.")
+    for r in (sections.get("structure") or {}).get("rows") or []:
+        ubos = _get(r, "ActiveUBOs")
+        if ubos is not None and _num(ubos) == 0 and _num(_get(r, "ActiveShareholders")) > 0:
+            add("medium", "no_ubo", "Shareholders are recorded, but no beneficial owner (UBO). "
+                                    "Record one, or document why none is needed.")
+
+    # --- licences and visas close to expiry
+    for r in (sections.get("licences") or {}).get("rows") or []:
+        due, left = _date(_get(r, "NextRenewalDue")), _get(r, "DaysToRenewal")
+        if due and left is not None and _num(left) <= cfg.renewal_days:
+            state = f"was due {_fmt_day(due)}" if _num(left) < 0 else f"is due {_fmt_day(due)}"
+            add("high" if _num(left) < 0 else "medium", "licence_renewal",
+                f"Licence {_get(r, 'LicenceNumber', default='')} renewal {state}.")
+    visas = [r for r in (sections.get("visas") or {}).get("rows") or []
+             if _get(r, "DaysToExpiry") is not None and _num(_get(r, "DaysToExpiry")) <= cfg.renewal_days]
+    if visas:
+        expired = sum(_num(_get(r, "DaysToExpiry")) < 0 for r in visas)
+        soon = len(visas) - expired
+        parts = ([f"{expired} already expired"] if expired else []) + (
+            [f"{soon} expiring within {cfg.renewal_days} days"] if soon else [])
+        add("medium", "visa_expiry", f"Visa / ID documents: {' and '.join(parts)}.")
 
     # --- old open quotes
     quotes = sections.get("quotations") or {}

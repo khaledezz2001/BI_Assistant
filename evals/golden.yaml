@@ -11,7 +11,7 @@
 # expect_clarification: true  -> pass when the answer asks the user to choose (no data date needed)
 # Matching ignores case, extra spaces and thousands separators.
 
-snapshot_as_at: "23 Nov 2026"
+snapshot_as_at: "22 Dec 2026"
 
 defaults:
   require_as_at: true
@@ -40,7 +40,7 @@ questions:
       - ["owes nothing", "nothing outstanding", "no outstanding", "no unpaid", "balance is zero", "zero balance", "unpaid invoices: none"]
       # service name comes from rpt.RevenueLine (debt rows get a Service column)
       - ["Opening Bank Account", "bank account"]
-      - {any: ["1703"], known_gap: "client ids are not shown in answers yet"}
+      - "1703"
     must_not_include:
       - "32,517"   # Sucaba's lifetime invoice total: noise for this question
 
@@ -55,13 +55,14 @@ questions:
       - ["5 open tasks", "five open tasks", "5 tasks", "five tasks", "5 active tasks", "tasks: 5", "total tasks: 5"]
       - ["18 Apr 2027", "18 April 2027", "2027-04-18"]
       - ["no open quote", "open quotes: none", "no quotations", "no open quotations"]
-      # billing by service (revenue section; real ServiceDescription values for SMX)
-      - ["Administration fee", "Consultancy fee"]
-      - {any: ["SMX (Security Matters)", "Security Matters"], known_gap: "shareholder views are not in the catalog"}
-      - {any: ["Zeren Browne"], known_gap: "officer views are not in the catalog"}
-      # recurring service flagged from ServiceDescription ("payslip" only appears in LineDescription)
-      - "Out of pocket fees"
-      - {any: ["payslip", "payroll"], known_gap: "payslip detail is in LineDescription, not ServiceDescription"}
+      # shareholder and officer (rpt.ClientPosition)
+      - "Security Matters"
+      - ["Zeren Browne", "Browne"]
+      # billing detail and the fee that stopped after July (RevenueLine.LineDescription)
+      - ["Representative", "representation"]
+      - ["payslip", "payroll"]
+    must_not_include:
+      - "does not contain shareholder"
 
   # ------------------------------------------------------------ variants
   # "Veridus" is one letter from both Veridis Advisors and Veridas Foundation: asking is right
@@ -73,6 +74,15 @@ questions:
     must_include:
       - "Veridis"
       - "Veridas"
+
+  - id: q8_officers
+    question: "Who are the directors and shareholders of SMX Circular Economy?"
+    expect_tools: [search_client, get_client_briefing]
+    max_steps: 5
+    must_include:
+      - "Security Matters"
+      - ["Zeren Browne", "Browne"]
+      - ["Aboobacker", "Pulikkaparambil"]
 
   # a clear misspelling should get a direct answer
   - id: q3b_misspelled_client

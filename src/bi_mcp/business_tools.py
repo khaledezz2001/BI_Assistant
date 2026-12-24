@@ -61,6 +61,7 @@ class Section:
     note: str = ""
     view: str = ""
     client_column: str = ""
+    alt_client_column: str = ""       # optional second client id column (matched with OR)
     columns: list[str] = field(default_factory=list)
     where: str = ""                   # trusted admin-written filter fragment
     order_by: str = ""                # trusted admin-written ORDER BY fragment
@@ -100,6 +101,7 @@ class BusinessConfig:
                     note=s.get("note", "") or "",
                     view=s.get("view", "") or "",
                     client_column=s.get("client_column", "") or "",
+                    alt_client_column=s.get("alt_client_column", "") or "",
                     columns=list(s.get("columns", []) or []),
                     where=s.get("where", "") or "",
                     order_by=s.get("order_by", "") or "",
@@ -137,7 +139,7 @@ class BusinessConfig:
             if not sec.view or not sec.client_column:
                 problems.append(f"section '{sec.key}': view and client_column are required")
                 continue
-            check(sec.view, [sec.client_column, *sec.columns], f"section '{sec.key}'")
+            check(sec.view, [sec.client_column, sec.alt_client_column, *sec.columns], f"section '{sec.key}'")
         if self.revenue.enabled:
             check(self.revenue.view, self.revenue.columns(), "revenue")
             if "?" not in self.revenue.client_filter:
@@ -201,20 +203,53 @@ class BusinessTools:
             cid, cname = clients[idx]
             if not any(o["client_id"] == cid for o in out):
                 out.append({"client_id": cid, "client_name": cname, "score": round(score)})
+        best = self._best_match(term, clients)
+        if best:
+            chosen = next((o for o in out if o["client_id"] == best[0]),
+                          {"client_id": best[0], "client_name": best[1], "score": 100})
+            out = [chosen] + [o for o in out if o["client_id"] != best[0]]
         out = out[:limit]
+        if best:
+            hint = "best_match is clearly the right client. Use it. Do not ask the user to confirm."
+        elif out:
+            hint = "No clear match: several names are close. Ask the user which one before continuing."
+        else:
+            hint = "No match found. Ask the user to clarify the client name."
         return {
             "query": term,
+            "best_match": {"client_id": best[0], "client_name": best[1]} if best else None,
             "candidates": out,
-            "hint": (
-                "No match found. Ask the user to clarify the client name."
-                if not out
-                else "If several candidates are plausible, ask the user which one before building a briefing."
-            ),
+            "hint": hint,
         }
 
+    @staticmethod
+    def _best_match(term: str, clients: list[tuple[str, str]]) -> tuple[str, str] | None:
+        """The one client that is clearly meant, or None when the name is short, weak or ambiguous.
+
+        Clear = exact id, exact name, or a strong match that is well ahead of every other client.
+        """
+        same_id = [c for c in clients if c[0].lower() == term.lower()]
+        if len(same_id) == 1:
+            return same_id[0]
+        norm = utils.default_process(term)
+        same_name = [c for c in clients if utils.default_process(c[1]) == norm]
+        if len(same_name) == 1:
+            return same_name[0]
+        if len(norm) < 3 or not clients:
+            return None
+        scored = sorted(
+            ((fuzz.partial_ratio(norm, utils.default_process(c[1])) if len(c[1]) >= len(norm)
+              else fuzz.ratio(norm, utils.default_process(c[1])), c) for c in clients),
+            key=lambda x: -x[0],
+        )
+        runner_up = scored[1][0] if len(scored) > 1 else 0
+        return scored[0][1] if scored[0][0] >= 90 and scored[0][0] - runner_up >= 12 else None
+
     def build_section_sql(self, sec: Section) -> tuple[str, str]:
-        """Return (detail_sql, kpi_sql) for a section. Both take one bound param: client id."""
+        """Return (detail_sql, kpi_sql) for a section. The client id is bound once per client column."""
         where = f"{q(sec.client_column)} = ?"
+        if sec.alt_client_column:
+            where = f"({where} OR {q(sec.alt_client_column)} = ?)"
         if sec.where:
             where += f" AND ({sec.where})"
         cols = ", ".join(q(c) for c in sec.columns) if sec.columns else "*"
@@ -297,8 +332,9 @@ class BusinessTools:
                 continue
             try:
                 detail_sql, kpi_sql = self.build_section_sql(sec)
-                kpi = self._run(kpi_sql, (cid,), max_rows=1)
-                detail = self._run(detail_sql, (cid,), max_rows=sec.max_rows)
+                params = (cid, cid) if sec.alt_client_column else (cid,)
+                kpi = self._run(kpi_sql, params, max_rows=1)
+                detail = self._run(detail_sql, params, max_rows=sec.max_rows)
                 kpis = kpi.records()[0] if kpi.rows else {}
                 total = int(kpis.get("row_count") or 0)
                 entry.update(
@@ -323,6 +359,7 @@ class BusinessTools:
             "instructions": (
                 "Write the briefing ONLY from these numbers. Do not invent figures. "
                 "For 'what did we sell' use the 'revenue' section (by service, fees vs disbursements). "
+                "For shareholders and officers use 'ownership' and 'officers'. "
                 "For points to raise use the 'flags' section. "
                 "Mention sections with status 'not_available' or 'error' explicitly."
             ),

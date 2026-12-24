@@ -378,7 +378,7 @@ class BIAgent:
                     )
                 top = candidates[0]
                 second = candidates[1] if len(candidates) > 1 else None
-                if top.get("score", 0) < 95 and second and (top["score"] - second["score"]) < 10:
+                if second and not search_data.get("best_match"):
                     return BriefingResult(
                         status="ambiguous",
                         message="Multiple clients match. Pick one and pass --client-id.",

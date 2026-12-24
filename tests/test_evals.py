@@ -102,7 +102,7 @@ def test_golden_file_loads():
     assert "q1_outstanding_two_clients" in ids and len(ids) == len(set(ids))
     q1 = next(q for q in golden.questions if q.id == "q1_outstanding_two_clients")
     assert "status: empty" in q1.must_not_include  # defaults merged
-    assert any(c.known_gap for c in q1.must_include)
+    assert any("1703" in c.options for c in q1.must_include)
 
 
 # ---------------------------------------------------------------- data date

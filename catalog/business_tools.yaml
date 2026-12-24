@@ -11,6 +11,9 @@ client:
   # Where client ids + names are read from (merged, de-duplicated by id).
   # Verified: CustomerNo (NAV) and ClientCode (R2) share the same client IDs.
   sources:
+    - view: Client
+      id_column: ClientCode
+      name_column: ClientName
     - view: NavSalesInvoice
       id_column: CustomerNo
       name_column: CustomerName
@@ -29,6 +32,69 @@ client:
 
 briefing:
   sections:
+    - key: overview
+      title: Client overview
+      view: Client
+      client_column: ClientCode
+      columns: [CompanyCode, ClientName, Jurisdiction, InvoicingStatus, ClientStage, JobControllerName, FirstInvoiceDate, LastInvoiceDate, FeesLocalYTD, FeesLocalLast12m]
+      max_rows: 3
+
+    - key: ownership
+      title: Shareholders & beneficial owners
+      view: ClientPosition
+      client_column: ClientCode
+      columns: [Role, EntityName, EntityType, EntityCountry, Shares, Percentage, StartDate]
+      where: IsActive = 1 AND Role IN ('Shareholder', 'UBO')
+      order_by: Role ASC, Percentage DESC
+      max_rows: 20
+      kpis:
+        shareholders: SUM(CASE WHEN Role = 'Shareholder' THEN 1 ELSE 0 END)
+        beneficial_owners: SUM(CASE WHEN Role = 'UBO' THEN 1 ELSE 0 END)
+
+    - key: officers
+      title: Directors, managers & other officers
+      view: ClientPosition
+      client_column: ClientCode
+      columns: [Role, RoleDetail, EntityName, EntityCountry, IsAltusEntity, StartDate]
+      where: IsActive = 1 AND Role IN ('Officer', 'Authorised person')
+      order_by: Role DESC, StartDate ASC
+      max_rows: 20
+      kpis:
+        held_by_altus: SUM(CASE WHEN IsAltusEntity = 1 THEN 1 ELSE 0 END)
+
+    - key: structure
+      title: Share capital
+      view: ClientStructureSummary
+      client_column: ClientCode
+      columns: [IssuedCapital, ShareCurrency, ShareValue, SharesHeld, ActiveShareholders, ActiveUBOs, UBOPercentTotal, UBOCheck]
+      max_rows: 3
+
+    - key: structure_issues
+      title: Company structure issues
+      view: ClientStructureExceptions
+      client_column: ClientCode
+      columns: [Exception, Role, EntityName, Detail]
+      max_rows: 10
+
+    - key: licences
+      title: UAE licences
+      view: UAELicence
+      client_column: ClientCode
+      columns: [LicenceNumber, LicenceType, NextRenewalTaskType, NextRenewalStatus, NextRenewalDue, DaysToRenewal]
+      order_by: NextRenewalDue ASC
+      max_rows: 10
+
+    # People are linked either to the client or to their employer, so both columns are matched.
+    - key: visas
+      title: Visas & ID documents
+      view: UAEPersonRenewal
+      client_column: LinkClientCode
+      alt_client_column: EmployerClientCode
+      columns: [EntityName, JobTitle, VisaType, Document, ExpiryDate, DaysToExpiry]
+      where: ExpiryDate IS NOT NULL AND ISNULL(EntityStatus, '') NOT IN ('Inactive', 'Not Relevant')
+      order_by: ExpiryDate ASC
+      max_rows: 15
+
     - key: sales
       title: Sales status
       view: NavSalesInvoice
@@ -104,18 +170,15 @@ briefing:
 
 # ---------------------------------------------------------------- billing by service
 # Line-level billing used for "what did we sell", service names on unpaid invoices and the
-# recurring-billing checks. RevenueLine has no client id column, so clients are matched through
-# their invoice numbers in NavSalesInvoice. Every ? is bound to the client id.
-# Verify after changes: total_net_local for a client should equal NavSalesInvoice net_total_aed.
+# recurring-billing checks. Every ? is bound to the client id.
+# Verify after changes with: python scripts/check_client.py <client code>
 revenue:
   view: RevenueLine
-  client_filter: >-
-    InvoiceNo COLLATE DATABASE_DEFAULT IN (
-    SELECT NavDocumentNo COLLATE DATABASE_DEFAULT FROM rpt.NavSalesInvoice WHERE CustomerNo = ?
-    UNION SELECT R2InvoiceNo COLLATE DATABASE_DEFAULT FROM rpt.NavSalesInvoice WHERE CustomerNo = ?)
+  client_filter: ClientCode = ?
   invoice_column: InvoiceNo
   date_column: InvoiceDate
   service_column: ServiceDescription
+  line_column: LineDescription         # detail, e.g. "Payslip fee - Jul 2026" (period is removed)
   category_column: RevenueCategory     # Fee / Disbursement
   amount_column: NetAmountLocal
   vat_column: VATAmount
@@ -123,7 +186,7 @@ revenue:
   doc_kind_column: DocKind
   credit_kinds: [Credit Memo, Credit Note, CreditMemo, Credit]
   max_rows: 5000
-  top_services: 12
+  top_services: 15
 
 # ---------------------------------------------------------------- points to raise
 # Rule-based checks computed in code (src/bi_mcp/client_insights.py). Amounts are local (AED).
@@ -137,4 +200,6 @@ flags:
   recurring_max_gap_days: 100
   recurring_stopped_factor: 2.0
   concentration_share: 0.5
+  renewal_days: 60
+  max_stopped: 3
   max_flags: 8

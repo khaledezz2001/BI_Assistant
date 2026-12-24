@@ -1,4 +1,4 @@
-"""End-to-end  tests of the BI Agent orchestrator against an in-process MCP server."""
+"""End-to-end tests of the BI Agent orchestrator against an in-process MCP server."""
 
 from __future__ import annotations
 

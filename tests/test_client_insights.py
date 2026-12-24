@@ -205,7 +205,8 @@ def test_revenue_config_validation(catalog):
 
 def test_example_yaml_enables_revenue_and_flags():
     cfg = BusinessConfig.load(Path(__file__).parents[1] / "catalog" / "business_tools.example.yaml")
-    assert cfg.revenue.enabled and cfg.revenue.client_filter.count("?") == 2
+    assert cfg.revenue.enabled and cfg.revenue.client_filter.count("?") == 1
+    assert cfg.revenue.line_column == "LineDescription"
     assert cfg.flags.enabled and cfg.flags.old_invoice_days == 180
 
 

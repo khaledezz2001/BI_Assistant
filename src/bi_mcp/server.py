@@ -138,7 +138,8 @@ def build_server(
         name: Annotated[str, Field(description="Client name as the user wrote it (typos are OK) or a client id.")],
         limit: Annotated[int, Field(ge=1, le=10)] = 5,
     ) -> dict[str, Any]:
-        """Find a client by (fuzzy) name. Returns candidate client_ids with match scores.
+        """Find a client by (fuzzy) name. Returns candidate client_ids with match scores,
+        and best_match when one client is clearly meant.
         Always use this before get_client_briefing."""
         try:
             result = await anyio.to_thread.run_sync(lambda: biz.search_client(name, limit))
@@ -153,8 +154,9 @@ def build_server(
         client_id: Annotated[str, Field(description="client_id returned by search_client")],
     ) -> dict[str, Any]:
         """Collect everything needed for a pre-meeting client briefing in one call:
-        sales status, outstanding debt / overdue payments, open quotations, active tasks
-        and upcoming renewals. Each section has a status (ok / empty / not_available / error),
+        client overview, shareholders and beneficial owners, officers, share capital, licences,
+        visas, sales and billing by service, outstanding debt / overdue payments, open quotations,
+        active tasks, upcoming renewals, unbilled work and points to raise. Each section has a status (ok / empty / not_available / error),
         KPIs and the top rows. Write the briefing only from these numbers."""
         try:
             result = await anyio.to_thread.run_sync(lambda: biz.get_client_briefing(client_id))
