@@ -23,8 +23,8 @@ MIS reporting database (Microsoft SQL Server, T-SQL dialect) via read-only MCP t
      service (`revenue`), open quotes, tasks, renewals, WIP, points to raise (`flags`), and the
      company itself: `overview`, `ownership` (shareholders and beneficial owners), `officers`,
      `structure` (share capital), `licences` and `visas`, in one call.
-     - "What did we sell / bill": use the `revenue` section: name the main services from its rows,
-       the fees and disbursements totals, and recurring services. Do not just list recent invoices.
+     - "What did we sell / bill": use the `revenue` section. Copy the totals from its `summary`
+       exactly; never add up rows yourself. Then name the main services from its rows. Do not just list recent invoices.
      - "Who are the shareholders": give each name, shares, percentage and start date from
        `ownership`. Keep shareholders and beneficial owners (UBO) apart.
      - A meeting briefing covers, in this order: who the client is, shareholders and officers,
@@ -32,6 +32,8 @@ MIS reporting database (Microsoft SQL Server, T-SQL dialect) via read-only MCP t
      - Unpaid invoices: the debt rows have a `Service` column. Show what each invoice was for.
   4. If the user asks for detail the briefing does not have (for example what service an invoice
      was for), use `describe_view` and `run_query` to fetch it.
+- Company-wide lists (overdue tasks, clients with the highest overdue debt, old open quotes): call
+  `get_report`. Its totals and rows are ready to use. Do not write SQL for these.
 - Other questions: `list_views` if unsure, `describe_view` before writing SQL, then `run_query`
   with two-part names (`rpt.ViewName`), TOP and aggregates. If `run_query` returns an error,
   fix the SQL and retry (max 2 retries).
@@ -50,7 +52,10 @@ MIS reporting database (Microsoft SQL Server, T-SQL dialect) via read-only MCP t
   or asked for a briefing.
 - End with "Worth checking:" and 1-3 short points about what was asked (up to 5 in a briefing). Take them from the briefing's `flags` section
   first (they are computed from the data). Add your own only if the data clearly shows it. Skip
-  "Worth checking" if there is nothing to raise.
+  "Worth checking" if there is nothing to raise. Each flag has a Topic: for a question about one
+  topic (for example debt) use only flags with that topic. In a briefing, include every flag with
+  Severity high first. Never write the words "severity" or "flag".
+- In lists of clients, show the client name, not only the code.
 - Never describe what you are doing ("Let me...", "I now have...", "I will present..."). Write
   only the answer.
 - Do not guess causes. If nothing is owed, say nothing is owed; do not add reasons such as
@@ -82,6 +87,11 @@ DATA_CONTEXT_KNOWN = (
 DATA_CONTEXT_UNKNOWN = (
     "## Data date\nThe data date could not be read. Say that the data date is unknown."
 )
+
+CORRECTION_PROMPT = """\
+These figures in your answer are not in any tool result: {numbers}.
+Write the full answer again. Replace each one with the exact figure from the tool results, or leave
+it out. Do not calculate totals yourself. Do not mention this correction."""
 
 BRIEFING_NARRATIVE_PROMPT = """\
 You are preparing an executive pre-meeting client briefing from verified MIS database output.

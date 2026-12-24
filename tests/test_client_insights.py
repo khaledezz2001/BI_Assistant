@@ -103,7 +103,7 @@ def test_flags_cover_the_smx_points():
     assert "old_invoice" in codes                       # AED 8,400, 181 days
     assert "cancellation_vs_open_task" in codes         # visa cancellation billed, visa task open
     assert "stale_quote" in codes
-    assert "fee_concentration" in codes                 # representative fee ~84% of fees
+    assert a["section"]["summary"].endswith("Largest fee service: Representative services, AED 27,000 (85% of fees).")
     assert "tasks_without_wip" not in codes             # no task is due yet
     assert flags[0]["severity"] == "high"               # sorted by severity
     stopped = next(f for f in flags if f["code"] == "recurring_stopped")["point"]

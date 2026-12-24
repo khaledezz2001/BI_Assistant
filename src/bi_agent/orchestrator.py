@@ -16,7 +16,8 @@ from openai import AsyncOpenAI
 from bi_reports.renderer import render_briefing_files
 
 from .config import AgentSettings, load_agent_settings
-from .prompts import BRIEFING_NARRATIVE_PROMPT, build_system_prompt
+from .prompts import BRIEFING_NARRATIVE_PROMPT, CORRECTION_PROMPT, build_system_prompt
+from .verify import unverified_numbers
 
 AS_AT_SQL = (
     "SELECT TOP 1 AsAtDate, LastRefreshed, StatusLine "
@@ -256,6 +257,7 @@ class BIAgent:
         """Answer a natural-language question using MCP tools."""
         t0 = time.perf_counter()
         traces: list[ToolTrace] = []
+        corrected = False
 
         async with Client(self.mcp_target) as mcp_client:
             mcp_tools = (await mcp_client.list_tools()).tools
@@ -282,6 +284,17 @@ class BIAgent:
 
                 if not tool_calls:
                     answer = clean_answer(msg.content or "")
+                    sources = [question, *(str(h.get("content") or "") for h in history or []),
+                               *(t.output for t in traces)]
+                    wrong = unverified_numbers(answer, sources)
+                    if wrong and not corrected and step < self.settings.agent_max_steps:
+                        corrected = True  # one chance to fix figures that are not in the data
+                        messages.append({"role": "assistant", "content": answer})
+                        messages.append({"role": "user", "content": CORRECTION_PROMPT.format(numbers=", ".join(wrong))})
+                        continue
+                    if wrong:
+                        answer += (f"\n\n**Check before using:** these figures could not be matched to the "
+                                   f"database: {', '.join(wrong)}.")
                     return AgentResponse(
                         answer=answer,
                         tool_calls=traces,

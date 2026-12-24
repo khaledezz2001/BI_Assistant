@@ -1,7 +1,7 @@
 schema: rpt
 views:
 - name: AgedCreditors
-  description: ''
+  description: 'Unpaid supplier (vendor) invoices with ageing.'
   grain: ''
   columns:
   - name: CompanyCode
@@ -83,7 +83,7 @@ views:
   business_rules: []
   example_questions: []
 - name: AgedDebtors
-  description: ''
+  description: 'Unpaid customer invoices: remaining amount (RemainingAmountLCY is AED) and days overdue. Use for who owes money.'
   grain: ''
   columns:
   - name: CompanyCode
@@ -181,7 +181,7 @@ views:
   business_rules: []
   example_questions: []
 - name: AltusNomineePosition
-  description: ''
+  description: 'Positions that Altus people or companies hold in client companies (nominee roles).'
   grain: ''
   columns:
   - name: CompanyCode
@@ -333,7 +333,7 @@ views:
   business_rules: []
   example_questions: []
 - name: ChargesNotInvoiced
-  description: ''
+  description: 'Work in progress: charges not yet invoiced.'
   grain: ''
   columns:
   - name: CompanyCode
@@ -451,7 +451,7 @@ views:
   business_rules: []
   example_questions: []
 - name: ChargesNotInvoicedLine
-  description: ''
+  description: 'Line detail of charges not yet invoiced.'
   grain: ''
   columns:
   - name: CompanyCode
@@ -569,7 +569,7 @@ views:
   business_rules: []
   example_questions: []
 - name: Client
-  description: ''
+  description: 'One row per client with status, job controller and ready totals (fees, debt, open quotes, WIP, tasks). DebtLCY is all unpaid debt, due or not.'
   grain: ''
   columns:
   - name: CompanyCode
@@ -707,7 +707,7 @@ views:
   business_rules: []
   example_questions: []
 - name: ClientPosition
-  description: ''
+  description: 'Shareholders, beneficial owners (UBO), officers and authorised persons of client companies. Role tells which; RoleDetail gives the officer title; IsActive = 1 is current.'
   grain: ''
   columns:
   - name: CompanyCode
@@ -833,7 +833,7 @@ views:
   business_rules: []
   example_questions: []
 - name: ClientStructureExceptions
-  description: ''
+  description: 'Problems found in client company structures.'
   grain: ''
   columns:
   - name: ExceptionCode
@@ -907,7 +907,7 @@ views:
   business_rules: []
   example_questions: []
 - name: ClientStructureSummary
-  description: ''
+  description: 'Company structure per client: share capital, counts of shareholders, officers and UBOs.'
   grain: ''
   columns:
   - name: CompanyCode
@@ -1559,7 +1559,7 @@ views:
   business_rules: []
   example_questions: []
 - name: JobController
-  description: ''
+  description: 'Job controller codes and names.'
   grain: ''
   columns:
   - name: JobControllerCode
@@ -1959,7 +1959,7 @@ views:
   business_rules: []
   example_questions: []
 - name: NavSalesInvoice
-  description: ''
+  description: 'Sales invoices and credit notes from NAV, one row per document. Blank CurrencyCode means AED.'
   grain: ''
   columns:
   - name: CompanyCode
@@ -2017,7 +2017,7 @@ views:
   business_rules: []
   example_questions: []
 - name: OpenQuote
-  description: ''
+  description: 'Quotations that are still open, with value in AED (NetValueLocal) and days open.'
   grain: ''
   columns:
   - name: CompanyCode
@@ -2477,7 +2477,7 @@ views:
   business_rules: []
   example_questions: []
 - name: RefreshStatus
-  description: ''
+  description: 'The date the data is from and when it was last refreshed.'
   grain: ''
   columns:
   - name: AsAtDate
@@ -2511,7 +2511,7 @@ views:
   business_rules: []
   example_questions: []
 - name: RevenueLine
-  description: ''
+  description: 'Billed lines per invoice: service, line wording, fee or disbursement, net amount in AED (NetAmountLocal).'
   grain: ''
   columns:
   - name: CompanyCode
@@ -2867,7 +2867,7 @@ views:
   business_rules: []
   example_questions: []
 - name: Staff
-  description: ''
+  description: 'Staff user codes and names.'
   grain: ''
   columns:
   - name: UserCode
@@ -3167,7 +3167,7 @@ views:
   business_rules: []
   example_questions: []
 - name: UAELicence
-  description: ''
+  description: 'UAE licences per client with the next renewal date.'
   grain: ''
   columns:
   - name: CompanyCode
@@ -3257,7 +3257,7 @@ views:
   business_rules: []
   example_questions: []
 - name: UAEPersonRenewal
-  description: ''
+  description: 'Visa and ID documents of people linked to clients, with expiry dates.'
   grain: ''
   columns:
   - name: CompanyCode

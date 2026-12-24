@@ -66,7 +66,6 @@ class FlagConfig:
     recurring_min_months: int = 3        # a service billed in this many distinct months is recurring
     recurring_max_gap_days: int = 100    # only monthly/quarterly patterns can "stop"
     recurring_stopped_factor: float = 2.0  # stopped if silent for factor x the usual gap
-    concentration_share: float = 0.5     # one service >= this share of fees
     renewal_days: int = 60               # licences and visas expiring within this many days
     max_stopped: int = 3                 # at most this many "stopped" points (largest first)
     max_flags: int = 8
@@ -133,7 +132,7 @@ _PERIOD = re.compile(
     rf"|\b{_MONTH}[\s/.,'-]*\d{{2,4}}\b"                                       # Jul 2026
     r"|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b"                                     # 28/07/2026
     r"|\b\d{4}-\d{2}(?:-\d{2})?\b|\b(?:19|20)\d{2}\b|\bq[1-4]\b"
-    rf"|(?<=[-–(,/])\s*{_MONTH}(?=\s*(?:$|[-–),/]))|\b(?:for|month of|to)\s+{_MONTH}\b|\b{_MONTH}\s*$",
+    rf"|(?<=[-–(,/])\s*{_MONTH}(?=\s*(?:$|[-–),/]))|\b(?:for|in|during|month of|to)\s+{_MONTH}\b|\b{_MONTH}\s*$",
     re.IGNORECASE,
 )
 
@@ -146,11 +145,17 @@ def service_label(text: Any, limit: int = 80) -> str:
     raw = " ".join(str(text or "").split())
     t = _PERIOD.sub(" ", raw)
     t = re.sub(r"\(\s*[-–,/]*\s*\)", " ", t)
-    t = re.sub(r"\b(?:for the month(?: of)?|the month of|month of|for the|for|from|to|period)\s*(?=$|[-–,;:)])", " ", t, flags=re.I)
+    t = re.sub(r"\b(?:for the month(?: of)?|the month of|month of|for the|for|in|during|from|to|period)\s*(?=$|[-–,;:)])", " ", t, flags=re.I)
     t = re.sub(r"\s+([,;:)])", r"\1", " ".join(t.split()))
     t = t.strip(" -–,;:./")
-    t = re.sub(r"\s+(?:for|from|to|for the month of|period)$", "", t, flags=re.I).strip(" -–,;:./")
+    t = re.sub(r"\s+(?:for|in|during|of|from|to|for the month of|period)$", "", t, flags=re.I).strip(" -–,;:./")
     return _clean(t or raw, limit)
+
+
+def service_key(label: str) -> str:
+    """Grouping key: ignores counts and plurals ('fee of 2 payslips' == 'fee of 1 payslip')."""
+    words = re.sub(r"[^a-z]+", " ", re.sub(r"\d+", " ", label.lower())).split()
+    return " ".join(w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in words) or label.lower()
 
 
 def _category(raw: Any) -> str:
@@ -200,7 +205,7 @@ def analyse_revenue(rows: Iterable[dict[str, Any]], cfg: RevenueConfig) -> dict[
             dates.append(day)
 
         by_group[(group, cat)] = by_group.get((group, cat), 0.0) + amount
-        s = by_service.setdefault((service.lower(), cat),
+        s = by_service.setdefault((service_key(service), cat),
                                   {"name": service, "group": group, "invoices": set(), "net": 0.0, "days": []})
         s["net"] += amount
         if inv:
@@ -250,9 +255,18 @@ def analyse_revenue(rows: Iterable[dict[str, Any]], cfg: RevenueConfig) -> dict[
     shown = service_rows[: cfg.top_services]
     total = sum(totals.values())
 
+    summary = (f"Total billed {_money(total)} excluding VAT = fees {_money(totals['fees'])} "
+               f"+ disbursements {_money(totals['disbursements'])}")
+    if abs(totals["other"]) >= 0.01:
+        summary += f" + other {_money(totals['other'])}"
+    top_fee = max((r for r in service_rows if r["Category"] == "fees"), key=lambda r: r["NetLocal"], default=None)
+    if top_fee and totals["fees"] > 0 and top_fee["NetLocal"] > 0:
+        summary += (f". Largest fee service: {top_fee['Service']}, {_money(top_fee['NetLocal'])} "
+                    f"({top_fee['NetLocal'] / totals['fees']:.0%} of fees)")
     section = {
         "key": "revenue",
         "title": "What we billed, by service",
+        "summary": summary + ".",
         "status": "ok" if service_rows else "empty",
         "kpis": {
             "total_net_local": round(total, 2),
@@ -280,6 +294,14 @@ def analyse_revenue(rows: Iterable[dict[str, Any]], cfg: RevenueConfig) -> dict[
             "all_services": service_rows}
 
 
+def fill_share_percentages(ownership: dict[str, Any] | None, structure: dict[str, Any] | None) -> None:
+    """Work out a shareholder's % from the shares held when the database has none."""
+    held = _num(_get(((structure or {}).get("rows") or [{}])[0], "SharesHeld"))
+    for r in (ownership or {}).get("rows") or []:
+        if held > 0 and _get(r, "Role") == "Shareholder" and not _num(_get(r, "Percentage")) and _num(_get(r, "Shares")) > 0:
+            r["Percentage"] = round(_num(_get(r, "Shares")) / held * 100, 2)
+
+
 def enrich_debt_rows(debt_section: dict[str, Any] | None, invoice_services: dict[str, dict[str, Any]],
                      doc_columns: tuple[str, ...] = ("DocumentNo", "NavDocumentNo")) -> int:
     """Add a `Service` column to unpaid-invoice rows. Returns how many rows were matched."""
@@ -301,6 +323,13 @@ def enrich_debt_rows(debt_section: dict[str, Any] | None, invoice_services: dict
 # ---------------------------------------------------------------- flags
 
 
+_TOPICS = {
+    "small_old_invoice": "debt", "old_invoice": "debt", "recurring_stopped": "billing",
+    "tasks_without_wip": "tasks", "cancellation_vs_open_task": "tasks", "structure_issue": "company structure",
+    "no_ubo": "company structure", "licence_renewal": "licences", "visa_expiry": "visas", "stale_quote": "quotes",
+}
+
+
 def compute_flags(sections: dict[str, dict[str, Any]], revenue: dict[str, Any] | None,
                   as_at: dt.date, cfg: FlagConfig) -> list[dict[str, str]]:
     """Rule-based points to raise. Each flag: {severity, code, point}. Highest severity first.
@@ -313,11 +342,10 @@ def compute_flags(sections: dict[str, dict[str, Any]], revenue: dict[str, Any] |
     revenue = revenue or {}
     recurring = revenue.get("recurring") or []
     all_services = revenue.get("all_services") or []
-    revenue_kpis = (revenue.get("section") or {}).get("kpis") or {}
     flags: list[dict[str, str]] = []
 
     def add(severity: str, code: str, point: str):
-        flags.append({"severity": severity, "code": code, "point": point})
+        flags.append({"severity": severity, "code": code, "topic": _TOPICS[code], "point": point})
 
     # --- unpaid invoices
     debt = sections.get("debt") or {}
@@ -412,22 +440,13 @@ def compute_flags(sections: dict[str, dict[str, Any]], revenue: dict[str, Any] |
             f"Quote {_get(r, 'ChargeHeaderID', default='')} '{_clean(_get(r, 'HeaderDescription'), 60)}' "
             f"({_money(_num(_get(r, 'NetValueLocal')))}) has been open {int(_num(_get(r, 'DaysOpen')))} days.")
 
-    # --- one service is most of the fees
-    fees = _num(revenue_kpis.get("fees_net_local"))
-    if fees > 0:
-        top = max((r for r in all_services if r.get("Category") == "fees"),
-                  key=lambda r: r["NetLocal"], default=None)
-        if top and top["NetLocal"] / fees >= cfg.concentration_share and top["MonthsBilled"] >= 1:
-            add("info", "fee_concentration",
-                f"'{top['Service']}' is {top['NetLocal'] / fees:.0%} of fees ({_money(top['NetLocal'])}).")
-
     order = {"high": 0, "medium": 1, "low": 2, "info": 3}
     flags.sort(key=lambda f: order.get(f["severity"], 9))
     return flags[: cfg.max_flags]
 
 
 def flags_section(flags: list[dict[str, str]]) -> dict[str, Any]:
-    rows = [{"Severity": f["severity"], "Point": f["point"]} for f in flags]
+    rows = [{"Severity": f["severity"], "Topic": f["topic"], "Point": f["point"]} for f in flags]
     return {
         "key": "flags",
         "title": "Points to raise",

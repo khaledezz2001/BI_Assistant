@@ -32,11 +32,12 @@ Only views in the `{schema}` schema are visible. Access is strictly read-only.
 
 How to work:
 1. Client questions / meeting briefings: call `search_client`, confirm the right client, then `get_client_briefing`.
-2. Other questions: call `list_views`, then `describe_view` for the views you need, then `run_query`.
-3. Always write T-SQL with two-part names, e.g. SELECT TOP 20 ... FROM {schema}.ViewName.
+2. Company-wide lists (overdue tasks, highest overdue debt, old quotes): call `get_report`.
+3. Other questions: call `list_views`, then `describe_view` for the views you need, then `run_query`.
+4. Always write T-SQL with two-part names, e.g. SELECT TOP 20 ... FROM {schema}.ViewName.
    Prefer aggregates (SUM, COUNT, GROUP BY) over pulling raw rows.
-4. If `run_query` returns an error, read the message, fix the SQL and retry (max 2 retries).
-5. Never invent numbers. Every figure in your answer must come from a tool result.
+5. If `run_query` returns an error, read the message, fix the SQL and retry (max 2 retries).
+6. Never invent numbers. Every figure in your answer must come from a tool result.
    If results are truncated, say so.
 """
 
@@ -165,6 +166,25 @@ def build_server(
             raise ToolError(str(e)) from e
         audit.write("get_client_briefing", client_id=client_id, status=result.get("status"))
         return result
+
+    if business.reports:
+        choices = "; ".join(f"{r.key}: {r.description or r.title}" for r in business.reports)
+
+        @mcp.tool(annotations=READ_ONLY)
+        async def get_report(
+            report: Annotated[str, Field(description=f"One of: {choices}")],
+            min_days: Annotated[int | None, Field(ge=0, description="Only items older or later than this many days. Leave empty for the default.")] = None,
+            limit: Annotated[int, Field(ge=1, le=100)] = 20,
+        ) -> dict[str, Any]:
+            """Company-wide lists with verified totals: overdue tasks, clients with the highest
+            overdue debt, old open quotes. Use this instead of writing SQL for these questions."""
+            try:
+                result = await anyio.to_thread.run_sync(lambda: biz.get_report(report, min_days, limit))
+            except (DatabaseError, SqlGuardError) as e:
+                audit.write("get_report", report=report, status="error", error=str(e))
+                raise ToolError(str(e)) from e
+            audit.write("get_report", report=report, min_days=min_days, status=result.get("status"))
+            return result
 
     return mcp
 

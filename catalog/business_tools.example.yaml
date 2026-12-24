@@ -199,7 +199,44 @@ flags:
   recurring_min_months: 3
   recurring_max_gap_days: 100
   recurring_stopped_factor: 2.0
-  concentration_share: 0.5
   renewal_days: 60
   max_stopped: 3
   max_flags: 8
+
+# ---------------------------------------------------------------- company-wide lists
+# Used by the get_report tool. SQL here is trusted; every ? is bound to min_days.
+reports:
+  - key: overdue_tasks
+    title: Open tasks that are overdue
+    description: open tasks past their due date, oldest first
+    default_min_days: 0
+    totals_sql: >-
+      SELECT COUNT(*) AS overdue_tasks, MAX(DaysPastDue) AS most_days_overdue
+      FROM rpt.Task WHERE IsOpen = 1 AND DaysPastDue > ?
+    sql: >-
+      SELECT ClientCode, ClientName, TaskType, Status, JobController, DueDate, DaysPastDue
+      FROM rpt.Task WHERE IsOpen = 1 AND DaysPastDue > ? ORDER BY DaysPastDue DESC
+
+  - key: top_overdue_debt
+    title: Clients with the highest overdue debt (AED)
+    description: clients ranked by overdue unpaid amount, highest first
+    default_min_days: 0
+    totals_sql: >-
+      SELECT COUNT(DISTINCT ClientCode) AS clients, SUM(RemainingAmountLCY) AS total_overdue_aed
+      FROM rpt.AgedDebtors WHERE DaysOverdue > ?
+    sql: >-
+      SELECT ClientCode, MAX(CustomerName) AS ClientName, SUM(RemainingAmountLCY) AS OverdueAED,
+      SUM(CASE WHEN DaysOverdue > 90 THEN RemainingAmountLCY ELSE 0 END) AS Over90DaysAED,
+      MAX(DaysOverdue) AS OldestDaysOverdue
+      FROM rpt.AgedDebtors WHERE DaysOverdue > ? GROUP BY ClientCode ORDER BY OverdueAED DESC
+
+  - key: old_quotes
+    title: Open quotations by age
+    description: open quotations older than min_days (default 180), oldest first
+    default_min_days: 180
+    totals_sql: >-
+      SELECT COUNT(*) AS open_quotes, SUM(NetValueLocal) AS total_value_aed
+      FROM rpt.OpenQuote WHERE DaysOpen > ?
+    sql: >-
+      SELECT ClientCode, ClientName, QuoteDate, DaysOpen, HeaderDescription, NetValueLocal
+      FROM rpt.OpenQuote WHERE DaysOpen > ? ORDER BY DaysOpen DESC

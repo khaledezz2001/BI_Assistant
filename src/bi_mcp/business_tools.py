@@ -24,6 +24,7 @@ from .client_insights import (
     analyse_revenue,
     compute_flags,
     enrich_debt_rows,
+    fill_share_percentages,
     flags_section,
 )
 from .db import Executor
@@ -70,10 +71,23 @@ class Section:
 
 
 @dataclass
+class Report:
+    """A company-wide list. `sql` and `totals_sql` are trusted; each `?` is bound to min_days."""
+
+    key: str
+    title: str
+    sql: str
+    description: str = ""
+    totals_sql: str = ""
+    default_min_days: int = 0
+
+
+@dataclass
 class BusinessConfig:
     client_sources: list[ClientSource] = field(default_factory=list)
     sections: list[Section] = field(default_factory=list)
     cache_ttl_seconds: int = 600
+    reports: list[Report] = field(default_factory=list)
     revenue: RevenueConfig = field(default_factory=RevenueConfig)
     flags: FlagConfig = field(default_factory=FlagConfig)
 
@@ -113,6 +127,8 @@ class BusinessConfig:
             client_sources=sources,
             sections=sections,
             cache_ttl_seconds=int(client.get("cache_ttl_seconds", 600)),
+            reports=[Report(**{k: v for k, v in r.items() if k in Report.__dataclass_fields__})
+                     for r in data.get("reports") or []],
             revenue=RevenueConfig.from_dict(data.get("revenue")),
             flags=FlagConfig.from_dict(data.get("flags")),
         )
@@ -140,6 +156,13 @@ class BusinessConfig:
                 problems.append(f"section '{sec.key}': view and client_column are required")
                 continue
             check(sec.view, [sec.client_column, sec.alt_client_column, *sec.columns], f"section '{sec.key}'")
+        for rep in self.reports:
+            for sql in filter(None, (rep.sql, rep.totals_sql)):
+                try:
+                    for name in validate_sql(sql, catalog.schema).tables:
+                        check(name.split(".")[-1], [], f"report '{rep.key}'")
+                except Exception as e:
+                    problems.append(f"report '{rep.key}': {e}")
         if self.revenue.enabled:
             check(self.revenue.view, self.revenue.columns(), "revenue")
             if "?" not in self.revenue.client_filter:
@@ -290,6 +313,7 @@ class BusinessTools:
         """Add the 'revenue' (billing by service) and 'flags' (points to raise) sections in place."""
         by_key = {s["key"]: s for s in sections}
         analysis = None
+        fill_share_percentages(by_key.get("ownership"), by_key.get("structure"))
         if self.config.revenue.enabled:
             try:
                 sql, n = self.build_revenue_sql()
@@ -310,6 +334,30 @@ class BusinessTools:
                 sections.append(flags_section(flags))
             except Exception as e:
                 sections.append({"key": "flags", "title": "Points to raise", "status": "error", "error": str(e)})
+
+    def get_report(self, report: str, min_days: int | None = None, limit: int = 20) -> dict[str, Any]:
+        rep = next((r for r in self.config.reports if r.key == report), None)
+        if rep is None:
+            return {"status": "unknown_report",
+                    "available": [{"report": r.key, "description": r.description} for r in self.config.reports]}
+        days = rep.default_min_days if min_days is None else int(min_days)
+        res = self._run(rep.sql, (days,) * rep.sql.count("?"), max_rows=limit)
+        totals: dict[str, Any] = {}
+        if rep.totals_sql:
+            t = self._run(rep.totals_sql, (days,) * rep.totals_sql.count("?"), max_rows=1)
+            totals = t.records()[0] if t.rows else {}
+        return {
+            "status": "ok",
+            "as_at": self._as_at().isoformat(),
+            "title": rep.title,
+            "filter": f"more than {days} days",
+            "totals": totals,
+            "rows": res.records(),
+            "rows_shown": len(res.rows),
+            "rows_total": res.total_rows,
+            "instructions": "Use totals for counts and sums. Do not add up rows. "
+                            "If rows_total is larger than rows_shown, say how many are shown.",
+        }
 
     def get_client_briefing(self, client_id: str) -> dict[str, Any]:
         if not self.config.configured or not self.config.sections:
