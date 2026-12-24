@@ -114,8 +114,8 @@ def load_golden(path: Path) -> GoldenSet:
 
 
 def normalize(text: str) -> str:
-    """Lower-case, collapse whitespace, drop thousands separators."""
-    t = (text or "").lower()
+    """Lower-case, drop bold marks and thousands separators, collapse whitespace."""
+    t = (text or "").lower().replace("**", "")
     t = re.sub(r"(?<=\d),(?=\d{3}\b)", "", t)
     return re.sub(r"\s+", " ", t).strip()
 

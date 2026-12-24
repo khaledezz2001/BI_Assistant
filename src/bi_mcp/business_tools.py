@@ -409,7 +409,8 @@ class BusinessTools:
         return {
             "status": "ok",
             "as_at": as_at.isoformat(),
-            "client": {"client_id": cid, "client_name": clients[cid]},
+            "client": {"client_id": cid, "client_name": clients[cid],
+                       "display_name": f"{clients[cid]} (client {cid})"},
             "sections": sections,
             "instructions": (
                 "Write the briefing ONLY from these numbers. Do not invent figures. "

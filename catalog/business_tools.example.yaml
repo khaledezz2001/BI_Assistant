@@ -60,6 +60,7 @@ briefing:
       order_by: Role DESC, StartDate ASC
       max_rows: 20
       kpis:
+        people: COUNT(DISTINCT EntityName)
         held_by_altus: SUM(CASE WHEN IsAltusEntity = 1 THEN 1 ELSE 0 END)
 
     - key: structure
@@ -186,7 +187,7 @@ revenue:
   doc_kind_column: DocKind
   credit_kinds: [Credit Memo, Credit Note, CreditMemo, Credit]
   max_rows: 5000
-  top_services: 15
+  top_services: 8
 
 # ---------------------------------------------------------------- points to raise
 # Rule-based checks computed in code (src/bi_mcp/client_insights.py). Amounts are local (AED).

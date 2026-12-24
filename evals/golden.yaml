@@ -68,6 +68,8 @@ questions:
       - "35,466.47"
     must_not_include:
       - "does not contain shareholder"
+      - "four officers"   # 4 roles held by 2 people
+      - "4 officers"
 
   # ------------------------------------------------------------ variants
   # "Veridus" is one letter from both Veridis Advisors and Veridas Foundation: asking is right
@@ -114,7 +116,7 @@ questions:
     expect_tools: [get_report]
     max_steps: 4
     must_include:
-      - ["12 open", "12 overdue", "12 tasks", "**12**"]   # verified in SQL on 24 Dec 2026
+      - ["12 open", "12 overdue", "12 tasks"]   # verified in SQL on 24 Dec 2026
 
   - id: q6_highest_debt
     question: "Which clients have the highest overdue debt?"

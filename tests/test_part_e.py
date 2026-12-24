@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -83,3 +84,11 @@ def test_report_amounts_and_default_limit(executor):
     r = BusinessTools(BusinessConfig(reports=[rep]), executor).get_report("q")
     assert [x["ValueAED"] for x in r["rows"]] in (["18,656.37", "19,950"], ["18,656.36", "19,950"])
     assert r["rows_total"] == 3
+
+
+def test_bold_text_does_not_hide_a_match():
+    from bi_agent.evals import normalize
+    from bi_mcp.business_tools import BusinessConfig as C
+    officers = next(s for s in C.load(Path(__file__).parents[1] / "catalog" / "business_tools.yaml").sections if s.key == "officers")
+    assert officers.kpis["people"] == "COUNT(DISTINCT EntityName)"
+    assert "open quotes: none" in normalize("**Open quotes:** none.")
