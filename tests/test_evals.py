@@ -77,7 +77,7 @@ def test_score_answer_passes_and_tracks_known_gaps():
     )
     res = AgentResponse(
         answer="Veridis owes AED 8400 on AD2600282. Figures are from the MIS as at 23 Nov 2026.",
-        tool_calls=[_trace("search_client", '{"rows": [[8400]]}')],
+        tool_calls=[_trace("search_client", '{"rows": [["AD2600282", 8400]]}')],
         steps=3,
     )
     r = score_answer(q, res)
@@ -133,7 +133,7 @@ def server_with_refresh(settings, executor, catalog, business):
 
 
 async def test_ask_injects_data_date(server_with_refresh, tmp_path):
-    llm = FakeLLM([_response(content="Nothing outstanding. Figures are as at 23 Nov 2026.")])
+    llm = FakeLLM([_response(content="Which client do you mean? Data is as at 23 Nov 2026.")])
     agent = BIAgent(AgentSettings(reports_out_dir=tmp_path), llm_client=llm, mcp_target=server_with_refresh)
     res = await agent.ask("anything outstanding?")
     system = llm.requests[0]["messages"][0]["content"]

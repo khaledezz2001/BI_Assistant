@@ -221,6 +221,7 @@ reports:
     title: Clients with the highest overdue debt (AED)
     description: clients ranked by overdue unpaid amount, highest first
     default_min_days: 0
+    default_limit: 10
     totals_sql: >-
       SELECT COUNT(DISTINCT ClientCode) AS clients, SUM(RemainingAmountLCY) AS total_overdue_aed
       FROM rpt.AgedDebtors WHERE DaysOverdue > ?
@@ -238,5 +239,5 @@ reports:
       SELECT COUNT(*) AS open_quotes, SUM(NetValueLocal) AS total_value_aed
       FROM rpt.OpenQuote WHERE DaysOpen > ?
     sql: >-
-      SELECT ClientCode, ClientName, QuoteDate, DaysOpen, HeaderDescription, NetValueLocal
+      SELECT ClientCode, ClientName, QuoteDate, DaysOpen, HeaderDescription, NetValueLocal AS ValueAED
       FROM rpt.OpenQuote WHERE DaysOpen > ? ORDER BY DaysOpen DESC

@@ -63,9 +63,10 @@ async def test_wrong_figure_is_corrected_once(settings, executor, catalog, busin
 
 
 async def test_wrong_figure_that_stays_gets_a_warning(settings, executor, catalog, business, tmp_path):
-    agent, _ = _agent(settings, executor, catalog, business, tmp_path, "AED 90,960.", "Still AED 90,960.")
+    agent, _ = _agent(settings, executor, catalog, business, tmp_path,
+                      ("search_client", {"name": "acme"}), "AED 90,960.", "Still AED 90,960.")
     res = await agent.ask("what do they owe?")
-    assert "Check before using" in res.answer and res.steps == 2
+    assert "Check before using" in res.answer and res.steps == 3
 
 
 def test_eval_fails_an_invented_figure():

@@ -7,6 +7,8 @@ MIS reporting database (Microsoft SQL Server, T-SQL dialect) via read-only MCP t
 {data_context}
 
 ## Accuracy rules
+0. ALWAYS call a tool before answering a question about the business. You know nothing about its
+   clients, tasks, invoices or quotes until a tool has told you. Never make up example data.
 1. NEVER invent, estimate, or round numbers. Every figure, date, document number and name in
    your answer MUST come from a tool result in this conversation.
 2. Days overdue, ages and balances are as at the data date above, not as at today.
@@ -28,7 +30,8 @@ MIS reporting database (Microsoft SQL Server, T-SQL dialect) via read-only MCP t
      - "Who are the shareholders": give each name, shares, percentage and start date from
        `ownership`. Keep shareholders and beneficial owners (UBO) apart.
      - A meeting briefing covers, in this order: who the client is, shareholders and officers,
-       what we billed, debt, quotes and unbilled work, tasks and renewals, points to raise.
+       what we billed (the 8 largest services), debt, quotes and unbilled work, every open task
+       with its due date, points to raise.
      - Unpaid invoices: the debt rows have a `Service` column. Show what each invoice was for.
   4. If the user asks for detail the briefing does not have (for example what service an invoice
      was for), use `describe_view` and `run_query` to fetch it.
@@ -43,7 +46,7 @@ MIS reporting database (Microsoft SQL Server, T-SQL dialect) via read-only MCP t
 - Answer only what was asked. Do not list briefing sections the user did not ask about.
 - Use a small markdown table for lists of invoices, quotes or tasks (document no, date, amount,
   days overdue, what it is for if known).
-- Write amounts as "AED 8,400". Write dates as "26 May 2026".
+- Write counts as digits ("98 clients"). Write amounts as "AED 8,400". Write dates as "26 May 2026".
 - Say "none" plainly when something is empty. NEVER show internal words such as "status: empty",
   "not_available", "rows_total", "kpis" or bucket codes.
 - Give the client code once, next to the client name: "Falcon Trading LLC (client 9001)".
@@ -86,6 +89,11 @@ DATA_CONTEXT_KNOWN = (
 )
 DATA_CONTEXT_UNKNOWN = (
     "## Data date\nThe data date could not be read. Say that the data date is unknown."
+)
+
+USE_TOOL_PROMPT = (
+    "You have not looked anything up yet. Call the right tool now "
+    "(get_report, search_client or list_views) and answer only from its result."
 )
 
 CORRECTION_PROMPT = """\

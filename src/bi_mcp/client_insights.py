@@ -145,10 +145,10 @@ def service_label(text: Any, limit: int = 80) -> str:
     raw = " ".join(str(text or "").split())
     t = _PERIOD.sub(" ", raw)
     t = re.sub(r"\(\s*[-–,/]*\s*\)", " ", t)
-    t = re.sub(r"\b(?:for the month(?: of)?|the month of|month of|for the|for|in|during|from|to|period)\s*(?=$|[-–,;:)])", " ", t, flags=re.I)
+    t = re.sub(r"(?<![\w-])(?:for the month(?: of)?|the month of|month of|for the|for|in|during|from|to|period)\s*(?=$|[-–,;:)])", " ", t, flags=re.I)
     t = re.sub(r"\s+([,;:)])", r"\1", " ".join(t.split()))
     t = t.strip(" -–,;:./")
-    t = re.sub(r"\s+(?:for|in|during|of|from|to|for the month of|period)$", "", t, flags=re.I).strip(" -–,;:./")
+    t = re.sub(r"\s+(?:for|in|during|of|from|to|for the month of|period|commencing|starting|dated)$", "", t, flags=re.I).strip(" -–,;:./")
     return _clean(t or raw, limit)
 
 
@@ -248,6 +248,7 @@ def analyse_revenue(rows: Iterable[dict[str, Any]], cfg: RevenueConfig) -> dict[
                 "typical_gap_days": int(statistics.median(gaps)),
                 "last_billed": days[-1].isoformat(),
                 "net_local": round(s["net"], 2),
+                "documents": len(s["invoices"]),
             })
 
     service_rows.sort(key=lambda x: -abs(x["NetLocal"]))
@@ -378,8 +379,8 @@ def compute_flags(sections: dict[str, dict[str, Any]], revenue: dict[str, Any] |
         if silent > max(cfg.recurring_stopped_factor * gap, 45):
             stopped += 1
             add("high", "recurring_stopped",
-                f"'{rec['service']}' was billed every ~{gap} days ({rec['months_billed']} months) "
-                f"until {_fmt_day(last)}, and not since ({silent} days). Has the service stopped, "
+                f"'{rec['service']}' was billed on {rec.get('documents', 0)} invoices until "
+                f"{_fmt_day(last)}, and not since ({silent} days). Has the service stopped, "
                 f"or has it not been billed?")
 
     # --- tasks due but nothing unbilled

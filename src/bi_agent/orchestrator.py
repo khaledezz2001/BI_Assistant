@@ -16,8 +16,10 @@ from openai import AsyncOpenAI
 from bi_reports.renderer import render_briefing_files
 
 from .config import AgentSettings, load_agent_settings
-from .prompts import BRIEFING_NARRATIVE_PROMPT, CORRECTION_PROMPT, build_system_prompt
-from .verify import unverified_numbers
+from .prompts import BRIEFING_NARRATIVE_PROMPT, CORRECTION_PROMPT, USE_TOOL_PROMPT, build_system_prompt
+from .verify import has_new_figures, unverified_numbers
+
+NO_DATA_ANSWER = "I could not get this from the database, so I have no answer to give. Please ask again."
 
 AS_AT_SQL = (
     "SELECT TOP 1 AsAtDate, LastRefreshed, StatusLine "
@@ -258,6 +260,7 @@ class BIAgent:
         t0 = time.perf_counter()
         traces: list[ToolTrace] = []
         corrected = False
+        force_tool = False
 
         async with Client(self.mcp_target) as mcp_client:
             mcp_tools = (await mcp_client.list_tools()).tools
@@ -274,7 +277,7 @@ class BIAgent:
                     model=self.settings.llm_model,
                     messages=messages,
                     tools=openai_tools,
-                    tool_choice="auto",
+                    tool_choice="required" if force_tool else "auto",
                     temperature=self.settings.llm_temperature,
                     max_tokens=self.settings.llm_max_tokens,
                     extra_body=self._extra_body(),
@@ -284,8 +287,20 @@ class BIAgent:
 
                 if not tool_calls:
                     answer = clean_answer(msg.content or "")
-                    sources = [question, *(str(h.get("content") or "") for h in history or []),
+                    sources = [question, json.dumps(as_at or {}), *(str(h.get("content") or "") for h in history or []),
                                *(t.output for t in traces)]
+                    looked_up = any(not t.is_error for t in traces)
+                    figures = not looked_up and has_new_figures(answer, sources)
+                    # "There are no overdue tasks" is just as invented when nothing was looked up.
+                    claim = not looked_up and not history and "?" not in answer and (
+                        len(answer) > 60 or re.search(r"\b(no|none|nothing|zero)\b", answer, re.I))
+                    if figures or claim:
+                        # Business facts without a successful lookup are invented. Never show them.
+                        if not force_tool and step < self.settings.agent_max_steps:
+                            force_tool = True
+                            messages.append({"role": "user", "content": USE_TOOL_PROMPT})
+                            continue
+                        answer = NO_DATA_ANSWER
                     wrong = unverified_numbers(answer, sources)
                     if wrong and not corrected and step < self.settings.agent_max_steps:
                         corrected = True  # one chance to fix figures that are not in the data
@@ -303,6 +318,7 @@ class BIAgent:
                         as_at=as_at,
                     )
 
+                force_tool = False
                 messages.append(
                     {
                         "role": "assistant",

@@ -44,6 +44,12 @@ def q(ident: str) -> str:
     return f"[{ident}]"
 
 
+def _format_amounts(row: dict[str, Any]) -> dict[str, Any]:
+    """Columns ending in AED become '1,234.50', so the model copies them as they are."""
+    return {k: f"{float(v):,.2f}".removesuffix(".00") if k.upper().endswith("AED") and v is not None else v
+            for k, v in row.items()}
+
+
 # ---------------------------------------------------------------- config model
 
 
@@ -80,6 +86,7 @@ class Report:
     description: str = ""
     totals_sql: str = ""
     default_min_days: int = 0
+    default_limit: int = 50
 
 
 @dataclass
@@ -335,13 +342,13 @@ class BusinessTools:
             except Exception as e:
                 sections.append({"key": "flags", "title": "Points to raise", "status": "error", "error": str(e)})
 
-    def get_report(self, report: str, min_days: int | None = None, limit: int = 20) -> dict[str, Any]:
+    def get_report(self, report: str, min_days: int | None = None, limit: int | None = None) -> dict[str, Any]:
         rep = next((r for r in self.config.reports if r.key == report), None)
         if rep is None:
             return {"status": "unknown_report",
                     "available": [{"report": r.key, "description": r.description} for r in self.config.reports]}
         days = rep.default_min_days if min_days is None else int(min_days)
-        res = self._run(rep.sql, (days,) * rep.sql.count("?"), max_rows=limit)
+        res = self._run(rep.sql, (days,) * rep.sql.count("?"), max_rows=limit or rep.default_limit)
         totals: dict[str, Any] = {}
         if rep.totals_sql:
             t = self._run(rep.totals_sql, (days,) * rep.totals_sql.count("?"), max_rows=1)
@@ -351,8 +358,8 @@ class BusinessTools:
             "as_at": self._as_at().isoformat(),
             "title": rep.title,
             "filter": f"more than {days} days",
-            "totals": totals,
-            "rows": res.records(),
+            "totals": _format_amounts(totals),
+            "rows": [_format_amounts(r) for r in res.records()],
             "rows_shown": len(res.rows),
             "rows_total": res.total_rows,
             "instructions": "Use totals for counts and sums. Do not add up rows. "

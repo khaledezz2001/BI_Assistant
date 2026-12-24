@@ -174,7 +174,7 @@ def build_server(
         async def get_report(
             report: Annotated[str, Field(description=f"One of: {choices}")],
             min_days: Annotated[int | None, Field(ge=0, description="Only items older or later than this many days. Leave empty for the default.")] = None,
-            limit: Annotated[int, Field(ge=1, le=100)] = 20,
+            limit: Annotated[int | None, Field(ge=1, le=100, description="Leave empty unless the user asks for a number of rows.")] = None,
         ) -> dict[str, Any]:
             """Company-wide lists with verified totals: overdue tasks, clients with the highest
             overdue debt, old open quotes. Use this instead of writing SQL for these questions."""
